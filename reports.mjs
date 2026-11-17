@@ -1,0 +1,24 @@
+import { requireUser } from './auth.mjs';
+import { HttpError, json } from './http.mjs';
+
+export function summaryRoute(db, req, res, url) {
+  if (req.method !== 'GET') throw new HttpError(404, 'Report endpoint not found.');
+  const user = requireUser(db, req);
+  const month = url.searchParams.get('month');
+  if (!month || !/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(month)) {
+    throw new HttpError(400, 'Choose a month in YYYY-MM format.');
+  }
+  const groups = db.prepare(`
+    SELECT c.id AS categoryId, coalesce(c.name, 'Uncategorized') AS name,
+           coalesce(c.color, '#64748b') AS color, sum(r.total_cents) AS totalCents,
+           count(*) AS receiptCount
+    FROM receipts r
+    LEFT JOIN categories c ON c.id = r.category_id AND c.user_id = r.user_id
+    WHERE r.user_id = ? AND r.purchase_date BETWEEN ? AND ?
+    GROUP BY c.id, c.name, c.color
+    ORDER BY totalCents DESC, name, c.id
+  `).all(user.id, month + '-01', month + '-31');
+  const totalCents = groups.reduce((sum, group) => sum + group.totalCents, 0);
+  const receiptCount = groups.reduce((sum, group) => sum + group.receiptCount, 0);
+  return json(res, 200, { month, totalCents, receiptCount, groups });
+}

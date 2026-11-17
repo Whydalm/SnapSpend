@@ -42,8 +42,14 @@
     </section>
     <div id="workspace" hidden>
       <section id="overview" aria-labelledby="overview-title">
-        <h1 id="overview-title" tabindex="-1">Spending overview</h1>
-        <div id="summary"></div>
+        <div class="row overview-head">
+          <h1 id="overview-title" tabindex="-1">Spending overview</h1>
+          <form id="month-form" class="actions" aria-label="Spending month">
+            <label>Month <input name="month" type="month" min="1000-01" max="9999-12" required></label>
+            <button class="secondary">Show month</button>
+          </form>
+        </div>
+        <div id="summary" class="stack" aria-live="polite"></div>
       </section>
       <section id="receipts" aria-labelledby="receipts-title">
         <h2 id="receipts-title">Receipts</h2>

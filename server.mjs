@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { authRoute } from './auth.mjs';
 import { categoriesRoute } from './categories.mjs';
 import { receiptsRoute } from './receipts.mjs';
+import { summaryRoute } from './reports.mjs';
 import { HttpError, json } from './http.mjs';
 import { openStore } from './store.mjs';
 
@@ -35,6 +36,7 @@ export function createApp({ database = fileURLToPath(new URL('./data/snapspend.s
       if (pathname === '/api/receipts' || pathname.startsWith('/api/receipts/')) {
         return await receiptsRoute(db, req, res, url);
       }
+      if (pathname === '/api/reports/summary') return summaryRoute(db, req, res, url);
       if (pathname.startsWith('/api/')) throw new HttpError(404, 'API endpoint not found.');
 
       const asset = req.method === 'GET' && assets.get(pathname);

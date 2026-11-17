@@ -134,6 +134,7 @@ function clearWorkspace() {
   categoryCancel.disabled = false;
   categoryList.replaceChildren();
   resetReceiptWorkspace();
+  resetSummary();
   renderAccount(null);
 }
 
@@ -146,6 +147,7 @@ function handleWorkspaceError(error, version) {
 function enterWorkspace(user) {
   const version = ++workspaceVersion;
   resetReceiptWorkspace();
+  resetSummary();
   renderAccount(user);
   categorySave.disabled = true;
   refreshCategories(version)
@@ -154,6 +156,7 @@ function enterWorkspace(user) {
       if (version === workspaceVersion) categorySave.disabled = false;
     });
   refreshReceipts(version).catch(error => handleWorkspaceError(error, version));
+  refreshSummary(version).catch(error => handleWorkspaceError(error, version));
 }
 
 categoryCancel.addEventListener('click', resetCategoryForm);
@@ -171,7 +174,7 @@ categoryForm.addEventListener('submit', async event => {
     if (version !== workspaceVersion) return;
     resetCategoryForm();
     await refreshCategories(version);
-    await refreshReceipts(version);
+    await Promise.all([refreshReceipts(version), refreshSummary(version)]);
     if (version === workspaceVersion) showStatus(id ? 'Category updated.' : 'Category added.');
   } catch (error) {
     handleWorkspaceError(error, version);
@@ -306,7 +309,7 @@ async function mutateReceipt(path, options, reset, message) {
     await api(path, options);
     if (version !== workspaceVersion) return;
     if (reset) resetReceiptForm();
-    await refreshReceipts(version);
+    await Promise.all([refreshReceipts(version), refreshSummary(version)]);
     if (version === workspaceVersion) showStatus(message);
   } catch (error) {
     handleWorkspaceError(error, version);
@@ -334,6 +337,76 @@ receiptForm.addEventListener('submit', event => {
   const data = Object.fromEntries(new FormData(receiptForm));
   void mutateReceipt(id ? '/receipts/' + id : '/receipts', { method: id ? 'PUT' : 'POST', data },
     true, id ? 'Receipt updated.' : 'Receipt added.');
+});
+
+const monthForm = document.querySelector('#month-form');
+const summaryView = document.querySelector('#summary');
+let reportMonth;
+let summaryLoad = 0;
+
+function resetSummary() {
+  reportMonth = localDate().slice(0, 7);
+  monthForm.elements.month.value = reportMonth;
+  summaryView.replaceChildren();
+}
+
+async function refreshSummary(version) {
+  if (version !== workspaceVersion) return;
+  const load = ++summaryLoad;
+  const query = new URLSearchParams({ month: reportMonth });
+  let result;
+  try {
+    result = await api('/reports/summary?' + query);
+  } catch (error) {
+    if (version === workspaceVersion && load === summaryLoad) throw error;
+    return;
+  }
+  if (version !== workspaceVersion || load !== summaryLoad) return;
+
+  const { totalCents, receiptCount, groups } = result;
+  const stats = element('div', null, 'grid');
+  const figures = [
+    ['Total spent', money.format(totalCents / 100)],
+    ['Receipts', receiptCount],
+    ['Top category', groups[0]?.name ?? '—'],
+  ];
+  for (const [label, value] of figures) {
+    const card = element('div', null, 'panel');
+    card.append(element('div', label, 'muted'), element('p', value, 'stat amount'));
+    stats.append(card);
+  }
+
+  const chart = element('div', null, 'panel');
+  chart.append(element('h3', 'Spending by category'));
+  if (!groups.length) {
+    chart.append(element('p', 'No receipts for this month.', 'empty'));
+  } else {
+    const bars = element('ul', null, 'bar-chart');
+    for (const group of groups) {
+      const item = element('li');
+      const label = element('div', null, 'row');
+      label.append(element('strong', group.name, 'category-name'),
+        element('span', money.format(group.totalCents / 100), 'amount'));
+      const track = element('div', null, 'track');
+      track.setAttribute('aria-hidden', 'true');
+      const bar = element('span');
+      bar.style.width = (group.totalCents / totalCents * 100) + '%';
+      bar.style.backgroundColor = group.color;
+      track.append(bar);
+      item.append(label, track);
+      bars.append(item);
+    }
+    chart.append(bars);
+  }
+  summaryView.replaceChildren(stats, chart);
+}
+
+monthForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const version = workspaceVersion;
+  reportMonth = monthForm.elements.month.value;
+  showStatus();
+  refreshSummary(version).catch(error => handleWorkspaceError(error, version));
 });
 
 try {

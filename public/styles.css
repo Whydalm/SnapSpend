@@ -59,6 +59,13 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 #receipt-filters { margin-bottom: .8rem; }
 .receipt-detail { display: block; font-size: .85rem; color: var(--muted); }
 .receipt-name, .receipt-detail { overflow-wrap: anywhere; }
+.overview-head { margin-bottom: 1rem; align-items: end; }
+.overview-head h1 { margin-bottom: 0; }
+#month-form { align-items: end; }
+.stat { margin: .3rem 0 0; font-weight: 750; font-size: 1.55rem; overflow-wrap: anywhere; }
+.bar-chart { display: grid; gap: .85rem; list-style: none; padding: 0; margin: 0; }
+.track { height: .5rem; width: 100%; border-radius: 1rem; background: #e6eee7; margin-top: .25rem; overflow: hidden; }
+.track span { display: block; height: 100%; border-radius: inherit; }
 @media (max-width: 560px) {
   main { padding-block: 1.7rem; }
   nav { order: 1; width: 100%; }
