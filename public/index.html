@@ -21,10 +21,28 @@
   </header>
   <main class="wrap">
     <p id="status" class="notice" role="status" hidden></p>
-    <div id="account"></div>
+    <section id="account" aria-labelledby="account-title" hidden>
+      <h1 id="account-title" tabindex="-1">Sign in to SnapSpend</h1>
+      <p class="muted">Track receipts and see where your money goes each month.</p>
+      <div class="grid account-grid">
+        <form id="login-form" class="panel fields" aria-labelledby="login-title">
+          <h2 id="login-title">Sign in</h2>
+          <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+          <div><button>Sign in</button></div>
+        </form>
+        <form id="register-form" class="panel fields" aria-labelledby="register-title">
+          <h2 id="register-title">Create an account</h2>
+          <label>Name <input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+          <div><button>Create account</button></div>
+        </form>
+      </div>
+    </section>
     <div id="workspace" hidden>
       <section id="overview" aria-labelledby="overview-title">
-        <h1 id="overview-title">Spending overview</h1>
+        <h1 id="overview-title" tabindex="-1">Spending overview</h1>
         <div id="summary"></div>
       </section>
       <section id="receipts" aria-labelledby="receipts-title">

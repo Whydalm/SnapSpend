@@ -30,6 +30,8 @@ h3 { font-size: 1.13rem; }
 p { margin: 0 0 .85rem; }
 .panel { background: var(--paper); border: 1px solid var(--border); border-radius: 1rem; padding: 1.2rem; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.account-grid { max-width: 740px; align-items: start; }
+.account-grid h2 { margin-bottom: 0; }
 .muted { color: var(--muted); }
 .notice { border: 1px solid #9ab4a3; background: #e1efe5; border-radius: .6rem; padding: .7rem 1rem; }
 .notice.error { border-color: #e2b9b4; background: #fff1ef; color: #862820; }
