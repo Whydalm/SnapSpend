@@ -47,7 +47,31 @@
       </section>
       <section id="receipts" aria-labelledby="receipts-title">
         <h2 id="receipts-title">Receipts</h2>
-        <div id="receipt-tools"></div>
+        <div class="grid receipt-grid">
+          <form id="receipt-form" class="panel fields" aria-labelledby="receipt-form-title">
+            <h3 id="receipt-form-title">Add a receipt</h3>
+            <label>Merchant <input name="merchant" maxlength="120" required></label>
+            <label>Purchase date <input name="purchaseDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
+            <label>Total in CAD <input name="amount" inputmode="decimal" placeholder="0.00" pattern="[0-9]{1,7}(\.[0-9]{1,2})?" required></label>
+            <label>Category <select name="categoryId"><option value="">Uncategorized</option></select></label>
+            <div class="actions">
+              <button id="receipt-save">Save receipt</button>
+              <button id="receipt-cancel" type="button" class="secondary" hidden>Cancel</button>
+            </div>
+          </form>
+          <div class="panel">
+            <h3>Receipt history</h3>
+            <form id="receipt-filters" class="fields" aria-label="Receipt filters">
+              <label>Search by merchant <input name="search" type="search" maxlength="120"></label>
+              <label>Category <select name="category"><option value="">All categories</option></select></label>
+              <div class="actions">
+                <button class="secondary">Apply filters</button>
+                <button id="receipt-clear-filters" type="button" class="secondary">Clear filters</button>
+              </div>
+            </form>
+            <ul id="receipt-list" class="record-list" aria-label="Receipts"></ul>
+          </div>
+        </div>
       </section>
       <section id="categories" aria-labelledby="categories-title">
         <h2 id="categories-title">Categories</h2>

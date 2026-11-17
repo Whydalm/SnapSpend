@@ -110,6 +110,8 @@ function editCategory(category) {
 async function refreshCategories(version) {
   const { categories } = await api('/categories');
   if (version !== workspaceVersion) return;
+  fillCategoryOptions(receiptForm.elements.categoryId, 'Uncategorized', categories);
+  fillCategoryOptions(receiptFilters.elements.category, 'All categories', categories);
   categoryList.replaceChildren(...categories.map(category => {
     const row = element('li', null, 'row');
     const name = element('span', category.name, 'category-name');
@@ -131,10 +133,11 @@ function clearWorkspace() {
   categorySave.disabled = false;
   categoryCancel.disabled = false;
   categoryList.replaceChildren();
+  resetReceiptWorkspace();
   renderAccount(null);
 }
 
-function handleCategoryError(error, version) {
+function handleWorkspaceError(error, version) {
   if (version !== workspaceVersion) return;
   if (error.status === 401) clearWorkspace();
   showStatus(error.message, true);
@@ -142,13 +145,15 @@ function handleCategoryError(error, version) {
 
 function enterWorkspace(user) {
   const version = ++workspaceVersion;
+  resetReceiptWorkspace();
   renderAccount(user);
   categorySave.disabled = true;
   refreshCategories(version)
-    .catch(error => handleCategoryError(error, version))
+    .catch(error => handleWorkspaceError(error, version))
     .finally(() => {
       if (version === workspaceVersion) categorySave.disabled = false;
     });
+  refreshReceipts(version).catch(error => handleWorkspaceError(error, version));
 }
 
 categoryCancel.addEventListener('click', resetCategoryForm);
@@ -166,15 +171,169 @@ categoryForm.addEventListener('submit', async event => {
     if (version !== workspaceVersion) return;
     resetCategoryForm();
     await refreshCategories(version);
+    await refreshReceipts(version);
     if (version === workspaceVersion) showStatus(id ? 'Category updated.' : 'Category added.');
   } catch (error) {
-    handleCategoryError(error, version);
+    handleWorkspaceError(error, version);
   } finally {
     if (version === workspaceVersion) {
       categorySave.disabled = false;
       categoryCancel.disabled = false;
     }
   }
+});
+
+const receiptForm = document.querySelector('#receipt-form');
+const receiptTitle = document.querySelector('#receipt-form-title');
+const receiptSave = document.querySelector('#receipt-save');
+const receiptCancel = document.querySelector('#receipt-cancel');
+const receiptFilters = document.querySelector('#receipt-filters');
+const receiptList = document.querySelector('#receipt-list');
+const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
+let receiptId = null;
+let receiptQuery = new URLSearchParams();
+let receiptLoad = 0;
+
+function localDate() {
+  const date = new Date();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return date.getFullYear() + '-' + month + '-' + day;
+}
+
+function fillCategoryOptions(select, placeholder, categories) {
+  const selected = select.value;
+  const options = categories.map(category => new Option(category.name, category.id));
+  select.replaceChildren(new Option(placeholder, ''), ...options);
+  select.value = options.some(option => option.value === selected) ? selected : '';
+}
+
+function resetReceiptForm() {
+  receiptId = null;
+  receiptForm.reset();
+  receiptForm.elements.purchaseDate.value = localDate();
+  receiptTitle.textContent = 'Add a receipt';
+  receiptSave.textContent = 'Save receipt';
+  receiptCancel.hidden = true;
+}
+
+function resetReceiptWorkspace() {
+  resetReceiptForm();
+  receiptSave.disabled = false;
+  receiptCancel.disabled = false;
+  receiptFilters.reset();
+  receiptQuery = new URLSearchParams();
+  fillCategoryOptions(receiptForm.elements.categoryId, 'Uncategorized', []);
+  fillCategoryOptions(receiptFilters.elements.category, 'All categories', []);
+  receiptList.replaceChildren();
+}
+
+function editReceipt(receipt) {
+  if (receiptSave.disabled) return;
+  receiptId = receipt.id;
+  const fields = receiptForm.elements;
+  fields.merchant.value = receipt.merchant;
+  fields.purchaseDate.value = receipt.purchaseDate;
+  fields.amount.value = (receipt.totalCents / 100).toFixed(2);
+  fields.categoryId.value = receipt.categoryId ?? '';
+  receiptTitle.textContent = 'Edit receipt';
+  receiptSave.textContent = 'Save changes';
+  receiptCancel.hidden = false;
+  fields.merchant.focus();
+}
+
+async function refreshReceipts(version) {
+  if (version !== workspaceVersion) return;
+  const load = ++receiptLoad;
+  const query = receiptQuery;
+  let result;
+  try {
+    result = await api('/receipts?' + query);
+  } catch (error) {
+    if (version === workspaceVersion && load === receiptLoad) throw error;
+    return;
+  }
+  if (version !== workspaceVersion || load !== receiptLoad) return;
+
+  const { receipts } = result;
+  if (!receipts.length) {
+    const filtered = query.get('search')?.trim() || query.get('category');
+    const message = filtered ? 'No receipts match these filters.' : 'No receipts yet.';
+    receiptList.replaceChildren(element('li', message, 'empty'));
+    return;
+  }
+
+  receiptList.replaceChildren(...receipts.map(receipt => {
+    const row = element('li', null, 'row');
+    const detail = element('div');
+    detail.append(element('strong', receipt.merchant, 'receipt-name'),
+      element('span', receipt.purchaseDate + ' · ' + (receipt.categoryName ?? 'Uncategorized'), 'receipt-detail'));
+    const actions = element('div', null, 'actions');
+    const edit = element('button', 'Edit', 'secondary');
+    edit.setAttribute('aria-label', 'Edit receipt from ' + receipt.merchant);
+    edit.addEventListener('click', () => editReceipt(receipt));
+    const remove = element('button', 'Delete', 'secondary');
+    remove.setAttribute('aria-label', 'Delete receipt from ' + receipt.merchant);
+    remove.addEventListener('click', () => deleteReceipt(receipt, remove));
+    actions.append(element('strong', money.format(receipt.totalCents / 100), 'amount'), edit, remove);
+    row.append(detail, actions);
+    return row;
+  }));
+}
+
+function applyReceiptFilters() {
+  const version = workspaceVersion;
+  receiptQuery = new URLSearchParams(new FormData(receiptFilters));
+  showStatus();
+  refreshReceipts(version).catch(error => handleWorkspaceError(error, version));
+}
+
+receiptFilters.addEventListener('submit', event => {
+  event.preventDefault();
+  applyReceiptFilters();
+});
+document.querySelector('#receipt-clear-filters').addEventListener('click', () => {
+  receiptFilters.reset();
+  applyReceiptFilters();
+});
+
+async function mutateReceipt(path, options, reset, message) {
+  const version = workspaceVersion;
+  receiptSave.disabled = true;
+  receiptCancel.disabled = true;
+  showStatus();
+  try {
+    await api(path, options);
+    if (version !== workspaceVersion) return;
+    if (reset) resetReceiptForm();
+    await refreshReceipts(version);
+    if (version === workspaceVersion) showStatus(message);
+  } catch (error) {
+    handleWorkspaceError(error, version);
+  } finally {
+    if (version === workspaceVersion) {
+      receiptSave.disabled = false;
+      receiptCancel.disabled = false;
+    }
+  }
+}
+
+async function deleteReceipt(receipt, button) {
+  if (receiptSave.disabled || !confirm('Delete the receipt from ' + receipt.merchant + '?')) return;
+  button.disabled = true;
+  await mutateReceipt('/receipts/' + receipt.id, { method: 'DELETE' },
+    receiptId === receipt.id, 'Receipt deleted.');
+  button.disabled = false;
+}
+
+receiptCancel.addEventListener('click', resetReceiptForm);
+receiptForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (receiptSave.disabled) return;
+  const id = receiptId;
+  const data = Object.fromEntries(new FormData(receiptForm));
+  void mutateReceipt(id ? '/receipts/' + id : '/receipts', { method: id ? 'PUT' : 'POST', data },
+    true, id ? 'Receipt updated.' : 'Receipt added.');
 });
 
 try {
