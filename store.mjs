@@ -2,6 +2,35 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+const defaultCategories = [
+  ['Food', '#397a56'],
+  ['Entertainment', '#783a86'],
+  ['Transport', '#326988'],
+  ['Shopping', '#b06639'],
+  ['Utilities', '#657132'],
+  ['Other', '#64748b'],
+];
+
+export function transaction(db, operation) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = operation();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function seedCategories(db, userId) {
+  const insert = db.prepare(`
+    INSERT INTO categories (user_id, name, color) VALUES (?, ?, ?)
+    ON CONFLICT(user_id, name) DO NOTHING
+  `);
+  for (const [name, color] of defaultCategories) insert.run(userId, name, color);
+}
+
 export function openStore(filename) {
   if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
   const db = new DatabaseSync(filename);
@@ -40,5 +69,14 @@ export function openStore(filename) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS receipts_user_date ON receipts(user_id, purchase_date);
   `);
+  if (db.prepare('PRAGMA user_version').get().user_version === 0) {
+    transaction(db, () => {
+      if (db.prepare('PRAGMA user_version').get().user_version !== 0) return;
+      for (const { id } of db.prepare('SELECT id FROM users').iterate()) {
+        seedCategories(db, id);
+      }
+      db.exec('PRAGMA user_version = 1');
+    });
+  }
   return db;
 }

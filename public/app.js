@@ -53,7 +53,7 @@ for (const [action, form] of accountForms) {
       const data = Object.fromEntries(new FormData(form));
       const { user } = await api('/auth/' + action, { method: 'POST', data });
       for (const accountForm of accountForms.values()) accountForm.reset();
-      renderAccount(user);
+      enterWorkspace(user);
       document.querySelector('#overview-title').focus();
     } catch (error) {
       showStatus(error.message, true);
@@ -69,7 +69,7 @@ logout.addEventListener('click', async () => {
   logout.disabled = true;
   try {
     await api('/auth/logout', { method: 'POST' });
-    renderAccount(null);
+    clearWorkspace();
     history.replaceState(null, '', location.pathname + location.search);
     document.querySelector('#account-title').focus();
     showStatus('You signed out.');
@@ -80,9 +80,106 @@ logout.addEventListener('click', async () => {
   }
 });
 
+const categoryForm = document.querySelector('#category-form');
+const categoryTitle = document.querySelector('#category-form-title');
+const categoryList = document.querySelector('#category-list');
+const categorySave = document.querySelector('#category-save');
+const categoryCancel = document.querySelector('#category-cancel');
+let workspaceVersion = 0;
+let categoryId = null;
+
+function resetCategoryForm() {
+  categoryId = null;
+  categoryForm.reset();
+  categoryTitle.textContent = 'Add a category';
+  categorySave.textContent = 'Add category';
+  categoryCancel.hidden = true;
+}
+
+function editCategory(category) {
+  if (categorySave.disabled) return;
+  categoryId = category.id;
+  categoryForm.elements.name.value = category.name;
+  categoryForm.elements.color.value = category.color;
+  categoryTitle.textContent = 'Edit category';
+  categorySave.textContent = 'Save changes';
+  categoryCancel.hidden = false;
+  categoryForm.elements.name.focus();
+}
+
+async function refreshCategories(version) {
+  const { categories } = await api('/categories');
+  if (version !== workspaceVersion) return;
+  categoryList.replaceChildren(...categories.map(category => {
+    const row = element('li', null, 'row');
+    const name = element('span', category.name, 'category-name');
+    const swatch = element('span', null, 'swatch');
+    swatch.style.backgroundColor = category.color;
+    swatch.setAttribute('aria-hidden', 'true');
+    name.prepend(swatch);
+    const edit = element('button', 'Edit', 'secondary');
+    edit.setAttribute('aria-label', 'Edit ' + category.name);
+    edit.addEventListener('click', () => editCategory(category));
+    row.append(name, edit);
+    return row;
+  }));
+}
+
+function clearWorkspace() {
+  workspaceVersion++;
+  resetCategoryForm();
+  categorySave.disabled = false;
+  categoryCancel.disabled = false;
+  categoryList.replaceChildren();
+  renderAccount(null);
+}
+
+function handleCategoryError(error, version) {
+  if (version !== workspaceVersion) return;
+  if (error.status === 401) clearWorkspace();
+  showStatus(error.message, true);
+}
+
+function enterWorkspace(user) {
+  const version = ++workspaceVersion;
+  renderAccount(user);
+  categorySave.disabled = true;
+  refreshCategories(version)
+    .catch(error => handleCategoryError(error, version))
+    .finally(() => {
+      if (version === workspaceVersion) categorySave.disabled = false;
+    });
+}
+
+categoryCancel.addEventListener('click', resetCategoryForm);
+categoryForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (categorySave.disabled) return;
+  categorySave.disabled = true;
+  categoryCancel.disabled = true;
+  const version = workspaceVersion;
+  const id = categoryId;
+  const data = Object.fromEntries(new FormData(categoryForm));
+  showStatus();
+  try {
+    await api(id ? '/categories/' + id : '/categories', { method: id ? 'PUT' : 'POST', data });
+    if (version !== workspaceVersion) return;
+    resetCategoryForm();
+    await refreshCategories(version);
+    if (version === workspaceVersion) showStatus(id ? 'Category updated.' : 'Category added.');
+  } catch (error) {
+    handleCategoryError(error, version);
+  } finally {
+    if (version === workspaceVersion) {
+      categorySave.disabled = false;
+      categoryCancel.disabled = false;
+    }
+  }
+});
+
 try {
   const { user } = await api('/auth/me');
-  renderAccount(user);
+  enterWorkspace(user);
 } catch (error) {
   renderAccount(null);
   if (error.status !== 401) showStatus(error.message, true);

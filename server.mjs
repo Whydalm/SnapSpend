@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { authRoute } from './auth.mjs';
+import { categoriesRoute } from './categories.mjs';
 import { HttpError, json } from './http.mjs';
 import { openStore } from './store.mjs';
 
@@ -26,6 +27,9 @@ export function createApp({ database = fileURLToPath(new URL('./data/snapspend.s
       }
       const pathname = new URL(req.url, 'http://localhost').pathname;
       if (pathname.startsWith('/api/auth/')) return await authRoute(db, req, res, pathname);
+      if (pathname === '/api/categories' || pathname.startsWith('/api/categories/')) {
+        return await categoriesRoute(db, req, res, pathname);
+      }
       if (pathname.startsWith('/api/')) throw new HttpError(404, 'API endpoint not found.');
 
       const asset = req.method === 'GET' && assets.get(pathname);

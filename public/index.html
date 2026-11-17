@@ -51,7 +51,21 @@
       </section>
       <section id="categories" aria-labelledby="categories-title">
         <h2 id="categories-title">Categories</h2>
-        <div id="category-tools"></div>
+        <div class="grid category-grid">
+          <form id="category-form" class="panel fields" aria-labelledby="category-form-title">
+            <h3 id="category-form-title">Add a category</h3>
+            <label>Name <input name="name" maxlength="40" required></label>
+            <label>Color <input name="color" type="color" value="#397a56"></label>
+            <div class="actions">
+              <button id="category-save">Add category</button>
+              <button id="category-cancel" type="button" class="secondary" hidden>Cancel</button>
+            </div>
+          </form>
+          <div class="panel">
+            <h3>Your categories</h3>
+            <ul id="category-list" class="record-list"></ul>
+          </div>
+        </div>
       </section>
     </div>
   </main>

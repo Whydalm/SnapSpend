@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { cleanText, HttpError, json, readJson } from './http.mjs';
+import { seedCategories, transaction } from './store.mjs';
 
 const deriveKey = promisify(scrypt);
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -72,11 +73,15 @@ export async function authRoute(db, req, res, pathname) {
     const { email, password } = credentials(data);
     const salt = randomBytes(16).toString('hex');
     const hash = await deriveKey(password, salt, 64);
-    const user = db.prepare(`
-      INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)
-      ON CONFLICT(email) DO NOTHING RETURNING id, name, email
-    `).get(name, email, salt + ':' + hash.toString('hex'));
-    if (!user) throw new HttpError(409, 'This email is already registered.');
+    const user = transaction(db, () => {
+      const created = db.prepare(`
+        INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)
+        ON CONFLICT(email) DO NOTHING RETURNING id, name, email
+      `).get(name, email, salt + ':' + hash.toString('hex'));
+      if (!created) throw new HttpError(409, 'This email is already registered.');
+      seedCategories(db, created.id);
+      return created;
+    });
     startSession(db, req, res, user);
     return json(res, 201, { user });
   }

@@ -49,6 +49,12 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
 .empty { margin: 0; color: var(--muted); }
 .amount { font-variant-numeric: tabular-nums; }
+.category-grid { align-items: start; }
+.record-list { list-style: none; padding: 0; margin: 0; }
+.record-list li { padding-block: .6rem; }
+.record-list li + li { border-top: 1px solid var(--border); }
+.category-name { overflow-wrap: anywhere; }
+.swatch { display: inline-block; width: .85rem; height: .85rem; border-radius: 50%; margin-right: .5rem; border: 1px solid #0003; }
 @media (max-width: 560px) {
   main { padding-block: 1.7rem; }
   nav { order: 1; width: 100%; }
