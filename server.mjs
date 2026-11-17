@@ -1,5 +1,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { authRoute } from './auth.mjs';
+import { HttpError, json } from './http.mjs';
+import { openStore } from './store.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -7,26 +12,45 @@ const assets = new Map([
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
 ]);
 
-export function createApp() {
-  return createServer(async (req, res) => {
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    const asset = req.method === 'GET' && assets.get(pathname);
-    if (!asset) {
-      res.writeHead(404).end('Not found');
-      return;
-    }
+export function createApp({ database = fileURLToPath(new URL('./data/snapspend.sqlite', import.meta.url)) } = {}) {
+  const db = openStore(database);
+  const server = createServer(async (req, res) => {
     try {
+      const host = req.headers.host;
+      if (!host || !/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(host)) {
+        throw new HttpError(403, 'Use the local SnapSpend address.');
+      }
+      if (req.method !== 'GET' && (req.headers['sec-fetch-site'] === 'cross-site' ||
+        (req.headers.origin && req.headers.origin !== 'http://' + host))) {
+        throw new HttpError(403, 'Cross-site requests are not accepted.');
+      }
+      const pathname = new URL(req.url, 'http://localhost').pathname;
+      if (pathname.startsWith('/api/auth/')) return await authRoute(db, req, res, pathname);
+      if (pathname.startsWith('/api/')) throw new HttpError(404, 'API endpoint not found.');
+
+      const asset = req.method === 'GET' && assets.get(pathname);
+      if (!asset) return res.writeHead(404).end('Not found');
       const bytes = await readFile(new URL('./public/' + asset[0], import.meta.url));
-      res.writeHead(200, { 'Content-Type': asset[1], 'X-Content-Type-Options': 'nosniff' });
+      res.writeHead(200, {
+        'Content-Type': asset[1],
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      });
       res.end(bytes);
     } catch (error) {
+      if (error instanceof HttpError) return json(res, error.status, { error: error.message });
       console.error(error);
-      res.writeHead(500).end('Unable to load page');
+      json(res, 500, { error: 'Something went wrong.' });
     }
   });
+  server.on('close', () => db.close());
+  return server;
 }
 
-const port = Number(process.env.PORT ?? 3000);
-createApp().listen(port, '127.0.0.1', () => {
-  console.log('SnapSpend is running at http://127.0.0.1:' + port);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT ?? 3000);
+  const server = createApp();
+  server.listen(port, '127.0.0.1', () => {
+    console.log('SnapSpend is running at http://127.0.0.1:' + server.address().port);
+  });
+}
