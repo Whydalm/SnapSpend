@@ -78,6 +78,22 @@
             <ul id="receipt-list" class="record-list" aria-label="Receipts"></ul>
           </div>
         </div>
+        <dialog id="receipt-photo" class="panel photo-dialog" aria-labelledby="receipt-photo-title">
+          <div class="row photo-heading">
+            <h3 id="receipt-photo-title">Receipt photo</h3>
+            <button id="photo-close" type="button" class="secondary" autofocus>Close</button>
+          </div>
+          <p id="photo-status" class="notice" role="status" hidden></p>
+          <img id="photo-preview" alt="Photo of the receipt" hidden>
+          <form id="photo-form" class="fields">
+            <label>Receipt image <input name="image" type="file" accept="image/jpeg,image/png" aria-describedby="photo-hint" required></label>
+            <p id="photo-hint" class="muted">JPEG or PNG, up to 5 MiB.</p>
+            <div class="actions">
+              <button id="photo-save">Upload photo</button>
+              <button id="photo-remove" type="button" class="secondary" hidden>Remove photo</button>
+            </div>
+          </form>
+        </dialog>
       </section>
       <section id="categories" aria-labelledby="categories-title">
         <h2 id="categories-title">Categories</h2>

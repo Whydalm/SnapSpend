@@ -12,9 +12,12 @@ export function element(tag, value, className) {
   return node;
 }
 
-async function api(path, { method = 'GET', data } = {}) {
+async function api(path, { method = 'GET', data, file } = {}) {
   const options = { method };
-  if (data !== undefined) {
+  if (file) {
+    options.headers = { 'Content-Type': file.type };
+    options.body = file;
+  } else if (data !== undefined) {
     options.headers = { 'Content-Type': 'application/json' };
     options.body = JSON.stringify(data);
   }
@@ -229,6 +232,8 @@ function resetReceiptWorkspace() {
   fillCategoryOptions(receiptForm.elements.categoryId, 'Uncategorized', []);
   fillCategoryOptions(receiptFilters.elements.category, 'All categories', []);
   receiptList.replaceChildren();
+  resetPhotoDialog();
+  if (photoDialog.open) photoDialog.close();
 }
 
 function editReceipt(receipt) {
@@ -278,7 +283,12 @@ async function refreshReceipts(version) {
     const remove = element('button', 'Delete', 'secondary');
     remove.setAttribute('aria-label', 'Delete receipt from ' + receipt.merchant);
     remove.addEventListener('click', () => deleteReceipt(receipt, remove));
-    actions.append(element('strong', money.format(receipt.totalCents / 100), 'amount'), edit, remove);
+    const photoLabel = receipt.hasImage ? 'View photo' : 'Add photo';
+    const photo = element('button', photoLabel, 'secondary');
+    photo.setAttribute('aria-label', photoLabel + ' for ' + receipt.merchant);
+    photo.dataset.receiptPhoto = receipt.id;
+    photo.addEventListener('click', () => openPhotoDialog(receipt));
+    actions.append(element('strong', money.format(receipt.totalCents / 100), 'amount'), edit, photo, remove);
     row.append(detail, actions);
     return row;
   }));
@@ -337,6 +347,112 @@ receiptForm.addEventListener('submit', event => {
   const data = Object.fromEntries(new FormData(receiptForm));
   void mutateReceipt(id ? '/receipts/' + id : '/receipts', { method: id ? 'PUT' : 'POST', data },
     true, id ? 'Receipt updated.' : 'Receipt added.');
+});
+
+const photoDialog = document.querySelector('#receipt-photo');
+const photoTitle = document.querySelector('#receipt-photo-title');
+const photoPreview = document.querySelector('#photo-preview');
+const photoStatus = document.querySelector('#photo-status');
+const photoForm = document.querySelector('#photo-form');
+const photoClose = document.querySelector('#photo-close');
+const photoSave = document.querySelector('#photo-save');
+const photoRemove = document.querySelector('#photo-remove');
+const photoTypes = new Set(['image/jpeg', 'image/png']);
+let photoReceipt = null;
+let photoRevision = 0;
+
+function photoPath(receipt) {
+  return '/receipts/' + receipt.id + '/image';
+}
+
+function showPhotoStatus(message = '', error = false) {
+  photoStatus.textContent = message;
+  photoStatus.hidden = !message;
+  photoStatus.classList.toggle('error', error);
+}
+
+function setPhotoBusy(busy) {
+  for (const control of [photoClose, photoSave, photoRemove, photoForm.elements.image]) {
+    control.disabled = busy;
+  }
+}
+
+function renderPhoto() {
+  const hasPhoto = Boolean(photoReceipt?.hasImage);
+  photoPreview.hidden = !hasPhoto;
+  photoRemove.hidden = !hasPhoto;
+  photoSave.textContent = hasPhoto ? 'Replace photo' : 'Upload photo';
+  if (hasPhoto) {
+    photoPreview.src = '/api' + photoPath(photoReceipt) + '?v=' + (++photoRevision);
+  } else {
+    photoPreview.removeAttribute('src');
+  }
+}
+
+function resetPhotoDialog() {
+  photoReceipt = null;
+  photoForm.reset();
+  setPhotoBusy(false);
+  showPhotoStatus();
+  renderPhoto();
+}
+
+function openPhotoDialog(receipt) {
+  photoReceipt = receipt;
+  photoTitle.textContent = 'Receipt photo from ' + receipt.merchant;
+  renderPhoto();
+  photoDialog.showModal();
+}
+
+async function changePhoto(file) {
+  if (!photoReceipt || photoSave.disabled) return;
+  const receipt = photoReceipt;
+  const version = workspaceVersion;
+  setPhotoBusy(true);
+  showPhotoStatus();
+  try {
+    await api(photoPath(receipt), file ? { method: 'PUT', file } : { method: 'DELETE' });
+    if (version !== workspaceVersion) return;
+    receipt.hasImage = Boolean(file);
+    photoForm.reset();
+    showPhotoStatus(file ? 'Photo saved.' : 'Photo removed.');
+    renderPhoto();
+    await refreshReceipts(version);
+  } catch (error) {
+    if (version !== workspaceVersion) return;
+    if (error.status === 401) handleWorkspaceError(error, version);
+    else showPhotoStatus(error.message, true);
+  } finally {
+    if (version === workspaceVersion) setPhotoBusy(false);
+  }
+}
+
+photoClose.addEventListener('click', () => photoDialog.close());
+photoDialog.addEventListener('cancel', event => {
+  if (photoSave.disabled) event.preventDefault();
+});
+photoDialog.addEventListener('close', () => {
+  if (photoDialog.open) return;
+  const id = photoReceipt?.id;
+  resetPhotoDialog();
+  if (id) receiptList.querySelector('[data-receipt-photo="' + id + '"]')?.focus();
+});
+photoPreview.addEventListener('error', () => {
+  if (!photoDialog.open || !photoReceipt?.hasImage) return;
+  photoPreview.hidden = true;
+  showPhotoStatus('Could not display this photo. Try replacing it with a JPEG or PNG.', true);
+});
+photoForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const file = photoForm.elements.image.files[0];
+  if (!file || !photoTypes.has(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+    showPhotoStatus('Choose a JPEG or PNG file up to 5 MiB.', true);
+    return;
+  }
+  void changePhoto(file);
+});
+photoRemove.addEventListener('click', () => {
+  if (confirm('Remove the photo from this receipt?')) void changePhoto(null);
 });
 
 const monthForm = document.querySelector('#month-form');

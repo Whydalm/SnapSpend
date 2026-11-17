@@ -59,6 +59,12 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 #receipt-filters { margin-bottom: .8rem; }
 .receipt-detail { display: block; font-size: .85rem; color: var(--muted); }
 .receipt-name, .receipt-detail { overflow-wrap: anywhere; }
+.photo-dialog { width: min(34rem, 100% - 2rem); max-height: 90vh; color: inherit; overflow: auto; }
+.photo-dialog::backdrop { background: #17282299; }
+.photo-heading { margin-bottom: .9rem; }
+.photo-heading h3 { margin: 0; overflow-wrap: anywhere; }
+#photo-preview { display: block; max-width: 100%; max-height: 46vh; object-fit: contain; margin: 0 auto 1rem; }
+#photo-hint { font-size: .85rem; margin: 0; }
 .overview-head { margin-bottom: 1rem; align-items: end; }
 .overview-head h1 { margin-bottom: 0; }
 #month-form { align-items: end; }

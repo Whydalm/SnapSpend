@@ -24,6 +24,6 @@ The test starts an HTTP server on a free local port and uses an in-memory databa
 
 The prototype includes registration, sign-in and sign-out, default and custom categories, manual receipt entry, a filterable receipt history, and a monthly dashboard. It uses browser JavaScript, Node.js HTTP, SQLite, and server-side cookie sessions. The October 1 design proposed React, Express, PostgreSQL, JWTs, and Azure.
 
-The receipt API accepts one JPEG or PNG image per saved receipt, up to 5 MiB. Send the image bytes with their media type to `PUT /api/receipts/:id/image`. The owner can retrieve or remove the image with `GET` or `DELETE` on the same endpoint. Local attachments are stored in SQLite and removed when the receipt is deleted.
+Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you replace or remove it. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 
-The next milestone is adding an upload form and OCR review to the interface. Line items, automatic categorization, and CSV export are future work.
+The next milestone is extracting receipt fields with OCR and letting users review them. Line items, automatic categorization, and CSV export are future work.
