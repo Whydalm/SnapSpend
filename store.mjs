@@ -68,6 +68,12 @@ export function openStore(filename) {
       FOREIGN KEY (user_id, category_id) REFERENCES categories(user_id, id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS receipts_user_date ON receipts(user_id, purchase_date);
+
+    CREATE TABLE IF NOT EXISTS receipt_images (
+      receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id) ON DELETE CASCADE,
+      mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png')),
+      image_bytes BLOB NOT NULL CHECK (length(image_bytes) BETWEEN 1 AND 5242880)
+    ) STRICT;
   `);
   if (db.prepare('PRAGMA user_version').get().user_version === 0) {
     transaction(db, () => {

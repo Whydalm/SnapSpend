@@ -13,24 +13,33 @@ export function json(res, status, value) {
   }).end(JSON.stringify(value));
 }
 
-export async function readJson(req) {
-  const contentType = req.headers['content-type']?.split(';')[0]?.trim();
-  if (contentType !== 'application/json') {
-    throw new HttpError(415, 'Expected a JSON request.');
+export async function readBody(req, maxBytes) {
+  if (Number(req.headers['content-length']) > maxBytes) {
+    req.resume();
+    throw new HttpError(413, 'Request is too large.');
   }
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 16_384) {
+    if (size > maxBytes) {
       req.resume();
       throw new HttpError(413, 'Request is too large.');
     }
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks, size);
+}
+
+export async function readJson(req) {
+  const contentType = req.headers['content-type']?.split(';')[0]?.trim();
+  if (contentType !== 'application/json') {
+    throw new HttpError(415, 'Expected a JSON request.');
+  }
+  const bytes = await readBody(req, 16_384);
   let body;
   try {
-    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    body = JSON.parse(bytes.toString('utf8'));
   } catch {
     throw new HttpError(400, 'Invalid JSON.');
   }

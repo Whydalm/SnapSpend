@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { createApp } from '../server.mjs';
 
-test('receipt totals stay private and signing out revokes access', async t => {
+test('receipts and attachments stay private and signing out revokes access', async t => {
   const server = createApp({ database: ':memory:' });
   t.after(() => new Promise(resolve => server.close(resolve)));
   server.listen(0, '127.0.0.1');
@@ -47,10 +47,51 @@ test('receipt totals stay private and signing out revokes access', async t => {
     method: 'POST', body: payload, cookie: owner, status: 201,
   });
   const detail = '/receipts/' + receipt.id;
+  const imagePath = detail + '/image';
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n9sAAAAASUVORK5CYII=',
+    'base64',
+  );
+  function upload(cookie, bytes = png, type = 'image/png') {
+    return fetch(base + imagePath, {
+      method: 'PUT', headers: { Cookie: cookie, 'Content-Type': type }, body: bytes,
+    });
+  }
+
+  const wrongType = await upload(owner, png, 'text/html');
+  assert.equal(wrongType.status, 415);
+  await wrongType.json();
+  const wrongSignature = await upload(owner, Buffer.from('not an image'));
+  assert.equal(wrongSignature.status, 400);
+  await wrongSignature.json();
+  const tooLarge = await upload(owner, Buffer.alloc(5 * 1024 * 1024 + 1));
+  assert.equal(tooLarge.status, 413);
+  await tooLarge.json();
+  const savedImage = await upload(owner);
+  assert.equal(savedImage.status, 200);
+  await savedImage.json();
+
+  const image = await fetch(base + imagePath, { headers: { Cookie: owner } });
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.equal(image.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+  await request(imagePath, { cookie: guest, status: 404 });
+  const deniedUpload = await upload(guest);
+  assert.equal(deniedUpload.status, 404);
+  await deniedUpload.json();
+  await request(imagePath, { method: 'DELETE', cookie: guest, status: 404 });
+  await request(imagePath, { method: 'DELETE', cookie: owner });
+  await request(imagePath, { cookie: owner, status: 404 });
+  const attachedAgain = await upload(owner);
+  assert.equal(attachedAgain.status, 200);
+  await attachedAgain.json();
+
   const november = '/reports/summary?month=2026-11';
   const december = '/reports/summary?month=2026-12';
   const { body: { receipts } } = await request('/receipts?search=CAFE&category=' + food.id, { cookie: owner });
   assert.deepEqual(receipts.map(entry => entry.id), [receipt.id]);
+  assert.equal(receipts[0].hasImage, 1);
 
   assert.deepEqual((await request('/receipts', { cookie: guest })).body.receipts, []);
   await request(detail, { cookie: guest, status: 404 });
@@ -64,6 +105,7 @@ test('receipt totals stay private and signing out revokes access', async t => {
   assert.equal(updated.groups[0].categoryId, food.id);
   assert.equal((await request(december, { cookie: owner })).body.totalCents, 0);
   await request(detail, { method: 'DELETE', cookie: owner });
+  await request(imagePath, { cookie: owner, status: 404 });
   assert.equal((await request(november, { cookie: owner })).body.totalCents, 0);
 
   await request('/auth/logout', { method: 'POST', cookie: owner });

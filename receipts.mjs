@@ -1,9 +1,11 @@
 import { requireUser } from './auth.mjs';
 import { cleanText, HttpError, json, readJson } from './http.mjs';
+import { receiptImageRoute } from './receipt-images.mjs';
 
 const receiptFields = `
   SELECT r.id, r.merchant, r.purchase_date AS purchaseDate,
-         r.total_cents AS totalCents, r.category_id AS categoryId, c.name AS categoryName
+         r.total_cents AS totalCents, r.category_id AS categoryId, c.name AS categoryName,
+         EXISTS(SELECT 1 FROM receipt_images i WHERE i.receipt_id = r.id) AS hasImage
   FROM receipts r
   LEFT JOIN categories c ON c.id = r.category_id AND c.user_id = r.user_id
   WHERE r.user_id = ?
@@ -42,7 +44,9 @@ export async function receiptsRoute(db, req, res, url) {
   const { pathname, searchParams } = url;
   const root = '/api/receipts';
   const id = positiveId(pathname.match(/^\/api\/receipts\/(\d+)$/)?.[1]);
+  const imageId = positiveId(pathname.match(/^\/api\/receipts\/(\d+)\/image$/)?.[1]);
 
+  if (imageId) return receiptImageRoute(db, req, res, user.id, imageId);
   if (req.method === 'GET' && pathname === root) {
     const search = (searchParams.get('search') ?? '').trim().slice(0, 120);
     const category = searchParams.get('category');
