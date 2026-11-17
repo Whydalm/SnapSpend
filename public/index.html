@@ -4,8 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SnapSpend</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main><h1>SnapSpend</h1></main>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="SnapSpend home"><span aria-hidden="true">S</span>SnapSpend</a>
+      <nav id="navigation" aria-label="Main navigation" hidden>
+        <a href="#overview">Overview</a>
+        <a href="#receipts">Receipts</a>
+        <a href="#categories">Categories</a>
+      </nav>
+      <button id="logout" class="secondary" hidden>Sign out</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="status" class="notice" role="status" hidden></p>
+    <div id="account"></div>
+    <div id="workspace" hidden>
+      <section id="overview" aria-labelledby="overview-title">
+        <h1 id="overview-title">Spending overview</h1>
+        <div id="summary"></div>
+      </section>
+      <section id="receipts" aria-labelledby="receipts-title">
+        <h2 id="receipts-title">Receipts</h2>
+        <div id="receipt-tools"></div>
+      </section>
+      <section id="categories" aria-labelledby="categories-title">
+        <h2 id="categories-title">Categories</h2>
+        <div id="category-tools"></div>
+      </section>
+    </div>
+  </main>
 </body>
 </html>
