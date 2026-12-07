@@ -11,6 +11,10 @@
   <header class="top">
     <div class="wrap bar">
       <a class="brand" href="/" aria-label="SnapSpend home"><span aria-hidden="true">S</span>SnapSpend</a>
+      <div id="auth-navigation" class="auth-navigation" hidden>
+        <span id="auth-prompt" class="muted">New to SnapSpend?</span>
+        <a id="auth-toggle" class="auth-toggle" href="#sign-up">Sign up</a>
+      </div>
       <nav id="navigation" aria-label="Main navigation" hidden>
         <a href="#overview">Overview</a>
         <a href="#receipts">Receipts</a>
@@ -21,24 +25,22 @@
   </header>
   <main class="wrap">
     <p id="status" class="notice" role="status" hidden></p>
-    <section id="account" aria-labelledby="account-title" hidden>
-      <h1 id="account-title" tabindex="-1">Sign in to SnapSpend</h1>
-      <p class="muted">Track receipts and see where your money goes each month.</p>
-      <div class="grid account-grid">
-        <form id="login-form" class="panel fields" aria-labelledby="login-title">
-          <h2 id="login-title">Sign in</h2>
-          <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-          <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
-          <div><button>Sign in</button></div>
-        </form>
-        <form id="register-form" class="panel fields" aria-labelledby="register-title">
-          <h2 id="register-title">Create an account</h2>
-          <label>Name <input name="name" autocomplete="name" maxlength="80" required></label>
-          <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-          <div><button>Create account</button></div>
-        </form>
+    <section id="account" class="panel auth-card" aria-labelledby="account-title" hidden>
+      <div class="auth-heading">
+        <h1 id="account-title" tabindex="-1">Sign in</h1>
+        <p id="account-intro" class="muted">Welcome back to SnapSpend.</p>
       </div>
+      <form id="login-form" class="fields" aria-label="Sign in">
+        <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+        <div><button>Sign in</button></div>
+      </form>
+      <form id="register-form" class="fields" aria-label="Create an account" hidden>
+        <label>Name <input name="name" autocomplete="name" maxlength="80" required></label>
+        <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <div><button>Create account</button></div>
+      </form>
     </section>
     <div id="workspace" hidden>
       <section id="overview" aria-labelledby="overview-title">
@@ -78,6 +80,16 @@
             <ul id="receipt-list" class="record-list" aria-label="Receipts"></ul>
           </div>
         </div>
+        <dialog id="receipt-delete" class="panel confirm-dialog" aria-labelledby="receipt-delete-title" aria-describedby="receipt-delete-details">
+          <form method="dialog">
+            <h3 id="receipt-delete-title">Delete this receipt?</h3>
+            <p id="receipt-delete-details" class="muted"></p>
+            <div class="actions confirm-actions">
+              <button value="cancel" class="secondary" autofocus>Cancel</button>
+              <button value="delete" class="danger">Delete receipt</button>
+            </div>
+          </form>
+        </dialog>
         <dialog id="receipt-photo" class="panel photo-dialog" aria-labelledby="receipt-photo-title">
           <div class="row photo-heading">
             <h3 id="receipt-photo-title">Receipt photo</h3>

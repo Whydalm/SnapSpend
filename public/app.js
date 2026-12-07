@@ -31,11 +31,17 @@ async function api(path, { method = 'GET', data, file } = {}) {
   return value;
 }
 
+let signedIn = false;
+
 function renderAccount(user) {
+  signedIn = Boolean(user);
+  document.body.classList.toggle('auth-page', !signedIn);
+  document.querySelector('#auth-navigation').hidden = signedIn;
   document.querySelector('#account').hidden = Boolean(user);
   for (const id of ['workspace', 'navigation', 'logout']) {
     document.getElementById(id).hidden = !user;
   }
+  if (!signedIn) renderAuthMode();
 }
 
 const accountForms = new Map([
@@ -44,6 +50,29 @@ const accountForms = new Map([
 ]);
 const accountButtons = Array.from(accountForms.values(), form => form.querySelector('button'));
 let signingIn = false;
+
+function renderAuthMode(focus = false) {
+  const signUp = location.hash === '#sign-up';
+  accountForms.get('login').hidden = signUp;
+  accountForms.get('register').hidden = !signUp;
+  document.querySelector('#account-title').textContent = signUp ? 'Create an account' : 'Sign in';
+  document.querySelector('#account-intro').textContent = signUp
+    ? 'Start tracking your spending with SnapSpend.'
+    : 'Welcome back to SnapSpend.';
+  const toggle = document.querySelector('#auth-toggle');
+  toggle.textContent = signUp ? 'Sign in' : 'Sign up';
+  toggle.href = signUp ? '#sign-in' : '#sign-up';
+  document.querySelector('#auth-prompt').textContent = signUp
+    ? 'Already have an account?' : 'New to SnapSpend?';
+  if (focus) document.querySelector('#account-title').focus();
+}
+
+window.addEventListener('hashchange', () => {
+  if (signedIn) return;
+  for (const form of accountForms.values()) form.reset();
+  showStatus();
+  renderAuthMode(true);
+});
 
 for (const [action, form] of accountForms) {
   form.addEventListener('submit', async event => {
@@ -72,8 +101,8 @@ logout.addEventListener('click', async () => {
   logout.disabled = true;
   try {
     await api('/auth/logout', { method: 'POST' });
-    clearWorkspace();
     history.replaceState(null, '', location.pathname + location.search);
+    clearWorkspace();
     document.querySelector('#account-title').focus();
     showStatus('You signed out.');
   } catch (error) {
@@ -195,10 +224,13 @@ const receiptSave = document.querySelector('#receipt-save');
 const receiptCancel = document.querySelector('#receipt-cancel');
 const receiptFilters = document.querySelector('#receipt-filters');
 const receiptList = document.querySelector('#receipt-list');
+const receiptDeleteDialog = document.querySelector('#receipt-delete');
+const receiptDeleteDetails = document.querySelector('#receipt-delete-details');
 const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
 let receiptId = null;
 let receiptQuery = new URLSearchParams();
 let receiptLoad = 0;
+let pendingDeletion = null;
 
 function localDate() {
   const date = new Date();
@@ -232,6 +264,8 @@ function resetReceiptWorkspace() {
   fillCategoryOptions(receiptForm.elements.categoryId, 'Uncategorized', []);
   fillCategoryOptions(receiptFilters.elements.category, 'All categories', []);
   receiptList.replaceChildren();
+  pendingDeletion = null;
+  if (receiptDeleteDialog.open) receiptDeleteDialog.close();
   resetPhotoDialog();
   if (photoDialog.open) photoDialog.close();
 }
@@ -282,7 +316,7 @@ async function refreshReceipts(version) {
     edit.addEventListener('click', () => editReceipt(receipt));
     const remove = element('button', 'Delete', 'secondary');
     remove.setAttribute('aria-label', 'Delete receipt from ' + receipt.merchant);
-    remove.addEventListener('click', () => deleteReceipt(receipt, remove));
+    remove.addEventListener('click', () => confirmReceiptDeletion(receipt, remove));
     const photoLabel = receipt.hasImage ? 'View photo' : 'Add photo';
     const photo = element('button', photoLabel, 'secondary');
     photo.setAttribute('aria-label', photoLabel + ' for ' + receipt.merchant);
@@ -331,8 +365,26 @@ async function mutateReceipt(path, options, reset, message) {
   }
 }
 
+function confirmReceiptDeletion(receipt, button) {
+  if (receiptSave.disabled || receiptDeleteDialog.open) return;
+  pendingDeletion = { receipt, button };
+  const details = [receipt.merchant, receipt.purchaseDate, money.format(receipt.totalCents / 100)];
+  receiptDeleteDetails.textContent = details.join(' · ') + (receipt.hasImage ? '. The attached photo will also be deleted.' : '');
+  receiptDeleteDialog.returnValue = 'cancel';
+  receiptDeleteDialog.showModal();
+}
+
+receiptDeleteDialog.addEventListener('close', () => {
+  if (receiptDeleteDialog.open) return;
+  const selection = pendingDeletion;
+  pendingDeletion = null;
+  if (selection && receiptDeleteDialog.returnValue === 'delete') {
+    void deleteReceipt(selection.receipt, selection.button);
+  }
+});
+
 async function deleteReceipt(receipt, button) {
-  if (receiptSave.disabled || !confirm('Delete the receipt from ' + receipt.merchant + '?')) return;
+  if (receiptSave.disabled) return;
   button.disabled = true;
   await mutateReceipt('/receipts/' + receipt.id, { method: 'DELETE' },
     receiptId === receipt.id, 'Receipt deleted.');
