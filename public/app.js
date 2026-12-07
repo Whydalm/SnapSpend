@@ -357,6 +357,11 @@ const photoForm = document.querySelector('#photo-form');
 const photoClose = document.querySelector('#photo-close');
 const photoSave = document.querySelector('#photo-save');
 const photoRemove = document.querySelector('#photo-remove');
+const photoScan = document.querySelector('#photo-scan');
+const photoScanStart = document.querySelector('#photo-scan-start');
+const photoScanStatus = document.querySelector('#photo-scan-status');
+const photoScanResult = document.querySelector('#photo-scan-result');
+const photoScanText = document.querySelector('#photo-scan-text');
 const photoTypes = new Set(['image/jpeg', 'image/png']);
 let photoReceipt = null;
 let photoRevision = 0;
@@ -372,7 +377,7 @@ function showPhotoStatus(message = '', error = false) {
 }
 
 function setPhotoBusy(busy) {
-  for (const control of [photoClose, photoSave, photoRemove, photoForm.elements.image]) {
+  for (const control of [photoClose, photoSave, photoRemove, photoForm.elements.image, photoScanStart]) {
     control.disabled = busy;
   }
 }
@@ -381,6 +386,12 @@ function renderPhoto() {
   const hasPhoto = Boolean(photoReceipt?.hasImage);
   photoPreview.hidden = !hasPhoto;
   photoRemove.hidden = !hasPhoto;
+  photoScan.hidden = !hasPhoto;
+  photoScanText.value = '';
+  photoScanResult.hidden = true;
+  photoScanStatus.hidden = true;
+  photoScanStatus.textContent = '';
+  photoScanStatus.classList.remove('error');
   photoSave.textContent = hasPhoto ? 'Replace photo' : 'Upload photo';
   if (hasPhoto) {
     photoPreview.src = '/api' + photoPath(photoReceipt) + '?v=' + (++photoRevision);
@@ -453,6 +464,36 @@ photoForm.addEventListener('submit', event => {
 });
 photoRemove.addEventListener('click', () => {
   if (confirm('Remove the photo from this receipt?')) void changePhoto(null);
+});
+
+photoScanStart.addEventListener('click', async () => {
+  if (!photoReceipt?.hasImage || photoScanStart.disabled) return;
+  const version = workspaceVersion;
+  const receipt = photoReceipt;
+  setPhotoBusy(true);
+  photoScanText.value = '';
+  photoScanResult.hidden = true;
+  photoScanStatus.hidden = false;
+  photoScanStatus.classList.remove('error');
+  photoScanStatus.textContent = 'Reading the photo…';
+  try {
+    const { text } = await api('/receipts/' + receipt.id + '/scan', { method: 'POST' });
+    if (version !== workspaceVersion || photoReceipt !== receipt) return;
+    photoScanText.value = text;
+    photoScanResult.hidden = !text;
+    photoScanStatus.textContent = text
+      ? 'Text recognized. Check it against the photo before using it.'
+      : 'No text found. Try a sharper photo with good lighting.';
+  } catch (error) {
+    if (version !== workspaceVersion || photoReceipt !== receipt) return;
+    if (error.status === 401) handleWorkspaceError(error, version);
+    else {
+      photoScanStatus.classList.add('error');
+      photoScanStatus.textContent = error.message;
+    }
+  } finally {
+    if (version === workspaceVersion && photoReceipt === receipt) setPhotoBusy(false);
+  }
 });
 
 const monthForm = document.querySelector('#month-form');

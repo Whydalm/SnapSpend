@@ -4,9 +4,10 @@ SnapSpend is a local expense tracker. Create an account, record receipts in CAD,
 
 ## Run locally
 
-Install Node.js 24 or later. The application uses built-in modules and has no package dependencies.
+Install Node.js 24 or later and pnpm. Install the dependencies before the first run.
 
 ```powershell
+pnpm install --frozen-lockfile
 node server.mjs
 ```
 
@@ -26,4 +27,8 @@ The prototype includes registration, sign-in and sign-out, default and custom ca
 
 Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you replace or remove it. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 
-The next milestone is extracting receipt fields with OCR and letting users review them. Line items, automatic categorization, and CSV export are future work.
+Choose **View photo**, then **Read text** to recognize English text from an attached receipt. Tesseract.js and its English model are installed with the dependencies, so scanning runs locally without downloading models or sending photos to an OCR service. A scan returns text for comparison with the photo. Merchant, date, and total are still entered through the receipt form.
+
+The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence }`. It requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images return an error and can be replaced or retried.
+
+The next milestone is extracting receipt fields from the recognized text and letting users correct them before saving. Line items, automatic categorization, and CSV export are future work.

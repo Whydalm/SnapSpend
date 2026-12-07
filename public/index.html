@@ -93,6 +93,14 @@
               <button id="photo-remove" type="button" class="secondary" hidden>Remove photo</button>
             </div>
           </form>
+          <section id="photo-scan" class="stack" aria-labelledby="photo-scan-title" hidden>
+            <h3 id="photo-scan-title">Text from this photo</h3>
+            <div><button id="photo-scan-start" type="button" class="secondary">Read text</button></div>
+            <p id="photo-scan-status" class="notice" role="status" hidden></p>
+            <label id="photo-scan-result" hidden>Recognized text
+              <textarea id="photo-scan-text" rows="9" readonly></textarea>
+            </label>
+          </section>
         </dialog>
       </section>
       <section id="categories" aria-labelledby="categories-title">

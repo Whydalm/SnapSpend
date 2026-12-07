@@ -65,6 +65,10 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 .photo-heading h3 { margin: 0; overflow-wrap: anywhere; }
 #photo-preview { display: block; max-width: 100%; max-height: 46vh; object-fit: contain; margin: 0 auto 1rem; }
 #photo-hint { font-size: .85rem; margin: 0; }
+#photo-scan { margin-top: 1.2rem; gap: .65rem; }
+#photo-scan h3 { margin: 0; }
+#photo-scan-text { width: 100%; min-width: 0; resize: vertical; font: inherit; padding: .6rem; border: 1px solid #aebfb3; border-radius: .45rem; background: white; color: inherit; }
+#photo-scan-text:focus-visible { outline: 3px solid #529a75; outline-offset: 2px; }
 .overview-head { margin-bottom: 1rem; align-items: end; }
 .overview-head h1 { margin-bottom: 0; }
 #month-form { align-items: end; }

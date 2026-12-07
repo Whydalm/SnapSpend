@@ -8,6 +8,8 @@ import { receiptsRoute } from './receipts.mjs';
 import { summaryRoute } from './reports.mjs';
 import { HttpError, json } from './http.mjs';
 import { openStore } from './store.mjs';
+import { createRecognizer } from './ocr.mjs';
+import { receiptScanRoute } from './receipt-scan.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -15,7 +17,10 @@ const assets = new Map([
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
 ]);
 
-export function createApp({ database = fileURLToPath(new URL('./data/snapspend.sqlite', import.meta.url)) } = {}) {
+export function createApp({
+  database = fileURLToPath(new URL('./data/snapspend.sqlite', import.meta.url)),
+  recognize = createRecognizer(),
+} = {}) {
   const db = openStore(database);
   const server = createServer(async (req, res) => {
     try {
@@ -33,6 +38,8 @@ export function createApp({ database = fileURLToPath(new URL('./data/snapspend.s
       if (pathname === '/api/categories' || pathname.startsWith('/api/categories/')) {
         return await categoriesRoute(db, req, res, pathname);
       }
+      const scanId = pathname.match(/^\/api\/receipts\/([1-9]\d*)\/scan$/)?.[1];
+      if (scanId) return await receiptScanRoute(db, req, res, scanId, recognize);
       if (pathname === '/api/receipts' || pathname.startsWith('/api/receipts/')) {
         return await receiptsRoute(db, req, res, url);
       }
