@@ -31,47 +31,50 @@
         <p id="account-intro" class="muted">Welcome back to SnapSpend.</p>
       </div>
       <form id="login-form" class="fields" aria-label="Sign in">
-        <label>Email <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-        <label>Password <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
-        <div><button>Sign in</button></div>
+        <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" maxlength="254" required>
+        <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" minlength="8" maxlength="128" required>
+        <button>Sign in</button>
       </form>
-      <form id="register-form" class="fields" aria-label="Create an account" hidden>
-        <label>Name <input name="name" autocomplete="name" maxlength="80" required></label>
-        <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-        <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-        <div><button>Create account</button></div>
+      <form id="register-form" class="fields" aria-label="Sign up" hidden>
+        <input name="name" placeholder="Name" aria-label="Name" autocomplete="name" maxlength="80" required>
+        <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" maxlength="254" required>
+        <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <button>Sign up</button>
       </form>
     </section>
     <div id="workspace" hidden>
-      <section id="overview" aria-labelledby="overview-title">
+      <section id="overview-screen" data-screen="overview" aria-labelledby="overview-title">
         <div class="row overview-head">
           <h1 id="overview-title" tabindex="-1">Spending overview</h1>
-          <form id="month-form" class="actions" aria-label="Spending month">
-            <label>Month <input name="month" type="month" min="1000-01" max="9999-12" required></label>
-            <button class="secondary">Show month</button>
-          </form>
+          <label>Month <input id="report-month" type="month" min="1000-01" required aria-describedby="month-swipe-hint"></label>
         </div>
+        <p id="month-swipe-hint" class="muted month-swipe-hint">Swipe left or right to change the month.</p>
         <div id="summary" class="stack" aria-live="polite"></div>
       </section>
-      <section id="receipts" aria-labelledby="receipts-title">
-        <h2 id="receipts-title">Receipts</h2>
+      <section id="receipts-screen" data-screen="receipts" aria-labelledby="receipts-title" hidden>
+        <h1 id="receipts-title" tabindex="-1">Receipts</h1>
         <div class="grid receipt-grid">
           <form id="receipt-form" class="panel fields" aria-labelledby="receipt-form-title">
             <h3 id="receipt-form-title">Add a receipt</h3>
-            <label>Merchant <input name="merchant" maxlength="120" required></label>
-            <label>Purchase date <input name="purchaseDate" type="date" min="1000-01-01" max="9999-12-31" required></label>
-            <label>Total in CAD <input name="amount" inputmode="decimal" placeholder="0.00" pattern="[0-9]{1,7}(\.[0-9]{1,2})?" required></label>
-            <label>Category <select name="categoryId"><option value="">Uncategorized</option></select></label>
+            <p id="receipt-review-note" class="notice" hidden>Check the suggested details before saving. Fields without a suggestion keep their saved values.</p>
+            <input name="merchant" placeholder="Merchant" aria-label="Merchant" maxlength="120" required>
+            <label>Purchase date <input name="purchaseDate" type="date" min="1000-01-01" required></label>
+            <input name="amount" inputmode="decimal" placeholder="Total in CAD" aria-label="Total in CAD" pattern="[0-9]{1,7}(\.[0-9]{1,2})?" required>
+            <select name="categoryId" aria-label="Category"><option value="">Category (optional)</option></select>
+            <details id="receipt-review-source" hidden>
+              <summary>Recognized text</summary>
+              <pre id="receipt-review-text"></pre>
+            </details>
             <div class="actions">
               <button id="receipt-save">Save receipt</button>
               <button id="receipt-cancel" type="button" class="secondary" hidden>Cancel</button>
             </div>
           </form>
-          <div class="panel">
+          <div class="panel receipt-history">
             <h3>Receipt history</h3>
             <form id="receipt-filters" class="fields" aria-label="Receipt filters">
-              <label>Search by merchant <input name="search" type="search" maxlength="120"></label>
-              <label>Category <select name="category"><option value="">All categories</option></select></label>
+              <input name="search" type="search" placeholder="Search by merchant" aria-label="Search by merchant" maxlength="120">
+              <select name="category" aria-label="Category"><option value="">All categories</option></select>
               <div class="actions">
                 <button class="secondary">Apply filters</button>
                 <button id="receipt-clear-filters" type="button" class="secondary">Clear filters</button>
@@ -102,12 +105,15 @@
             <p id="photo-hint" class="muted">JPEG or PNG, up to 5 MiB.</p>
             <div class="actions">
               <button id="photo-save">Upload photo</button>
-              <button id="photo-remove" type="button" class="secondary" hidden>Remove photo</button>
             </div>
           </form>
+          <button id="photo-remove" type="button" class="secondary" hidden>Remove photo</button>
           <section id="photo-scan" class="stack" aria-labelledby="photo-scan-title" hidden>
             <h3 id="photo-scan-title">Text from this photo</h3>
-            <div><button id="photo-scan-start" type="button" class="secondary">Read text</button></div>
+            <div class="actions">
+              <button id="photo-scan-start" type="button" class="secondary">Read text</button>
+              <button id="photo-scan-review" type="button" hidden>Review suggested details</button>
+            </div>
             <p id="photo-scan-status" class="notice" role="status" hidden></p>
             <label id="photo-scan-result" hidden>Recognized text
               <textarea id="photo-scan-text" rows="9" readonly></textarea>
@@ -115,12 +121,12 @@
           </section>
         </dialog>
       </section>
-      <section id="categories" aria-labelledby="categories-title">
-        <h2 id="categories-title">Categories</h2>
+      <section id="categories-screen" data-screen="categories" aria-labelledby="categories-title" hidden>
+        <h1 id="categories-title" tabindex="-1">Categories</h1>
         <div class="grid category-grid">
           <form id="category-form" class="panel fields" aria-labelledby="category-form-title">
             <h3 id="category-form-title">Add a category</h3>
-            <label>Name <input name="name" maxlength="40" required></label>
+            <input name="name" placeholder="Category name" aria-label="Category name" maxlength="40" required>
             <label>Color <input name="color" type="color" value="#397a56"></label>
             <div class="actions">
               <button id="category-save">Add category</button>

@@ -8,6 +8,9 @@ export function summaryRoute(db, req, res, url) {
   if (!month || !/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(month)) {
     throw new HttpError(400, 'Choose a month in YYYY-MM format.');
   }
+  const now = new Date();
+  const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  if (month > currentMonth) throw new HttpError(400, 'Report month cannot be in the future.');
   const groups = db.prepare(`
     SELECT c.id AS categoryId, coalesce(c.name, 'Uncategorized') AS name,
            coalesce(c.color, '#64748b') AS color, sum(r.total_cents) AS totalCents,

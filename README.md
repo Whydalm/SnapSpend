@@ -25,10 +25,12 @@ The test starts an HTTP server on a free local port and uses an in-memory databa
 
 The prototype includes registration, sign-in and sign-out, default and custom categories, manual receipt entry, a filterable receipt history, and a monthly dashboard. It uses browser JavaScript, Node.js HTTP, SQLite, and server-side cookie sessions. The October 1 design proposed React, Express, PostgreSQL, JWTs, and Azure.
 
-Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you replace or remove it. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
+Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you remove it. After removal, the upload form is available again. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 
-Choose **View photo**, then **Read text** to recognize English text from an attached receipt. Tesseract.js and its English model are installed with the dependencies, so scanning runs locally without downloading models or sending photos to an OCR service. A scan returns text for comparison with the photo. Merchant, date, and total are still entered through the receipt form.
+Choose **View photo**, then **Read text** to recognize English text from an attached receipt. Tesseract.js and its English model are installed with the dependencies, so scanning runs locally without downloading models or sending photos to an OCR service.
 
-The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence }`. It requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images return an error and can be replaced or retried.
+When the scanner finds a likely merchant, date, or total, **Review suggested details** opens the editable receipt form with those suggestions. Fields without a suggestion keep their saved values. Expand **Recognized text** to compare the suggestions with the extracted text. Changes apply only after **Save changes**.
 
-The next milestone is extracting receipt fields from the recognized text and letting users correct them before saving. Line items, automatic categorization, and CSV export are future work.
+The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence, fields }`. The `fields` object contains `merchant`, `purchaseDate` (YYYY-MM-DD), and `amount` (decimal CAD string). Missing or ambiguous suggestions are `null`. The endpoint requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images return an error and can be replaced or retried.
+
+The next milestone is adding receipt line items. Automatic categorization and CSV export are future work.

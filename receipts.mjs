@@ -4,7 +4,7 @@ import { receiptImageRoute } from './receipt-images.mjs';
 
 const receiptFields = `
   SELECT r.id, r.merchant, r.purchase_date AS purchaseDate,
-         r.total_cents AS totalCents, r.category_id AS categoryId, c.name AS categoryName,
+         r.total_cents AS totalCents, r.category_id AS categoryId, c.name AS categoryName, c.color AS categoryColor,
          EXISTS(SELECT 1 FROM receipt_images i WHERE i.receipt_id = r.id) AS hasImage
   FROM receipts r
   LEFT JOIN categories c ON c.id = r.category_id AND c.user_id = r.user_id
@@ -24,6 +24,9 @@ function receiptData(db, userId, input) {
       parsedDate.toISOString().slice(0, 10) !== date) {
     throw new HttpError(400, 'Enter a valid purchase date.');
   }
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  if (parsedDate.getTime() > today) throw new HttpError(400, 'Purchase date cannot be in the future.');
 
   const amount = typeof input.amount === 'string' && /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(input.amount.trim());
   const cents = amount ? Number(amount[1]) * 100 + Number((amount[2] || '').padEnd(2, '0')) : 0;

@@ -1,5 +1,6 @@
 import { requireUser } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
+import { suggestReceiptFields } from './receipt-fields.mjs';
 
 export async function receiptScanRoute(db, req, res, receiptId, recognize) {
   const user = requireUser(db, req);
@@ -22,5 +23,5 @@ export async function receiptScanRoute(db, req, res, receiptId, recognize) {
   if (!current.image_bytes || !image.equals(Buffer.from(current.image_bytes))) {
     throw new HttpError(409, 'The photo changed while scanning. Scan the current photo again.');
   }
-  return json(res, 200, result);
+  return json(res, 200, { ...result, fields: suggestReceiptFields(result.text) });
 }

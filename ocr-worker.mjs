@@ -8,9 +8,7 @@ process.once('message', async ({ image }) => {
       langPath: english.langPath,
       gzip: english.gzip,
       cacheMethod: 'none',
-      errorHandler() {
-        // Tesseract also rejects the active job. Report it through the catch below.
-      },
+      errorHandler() {},
     });
     const { data } = await worker.recognize(Buffer.from(image, 'base64'));
     process.send({ text: data.text.trim(), confidence: data.confidence });

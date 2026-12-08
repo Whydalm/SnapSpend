@@ -87,8 +87,10 @@ test('scanning checks ownership, session, and the current photo without changing
 
   await upload();
   const { pending } = await startScan();
-  finishScan({ text: 'CAMPUS MARKET\nTOTAL 8.48', confidence: 95 });
-  assert.match((await pending).data.text, /TOTAL 8\.48/);
+  finishScan({ text: 'CAMPUS MARKET\n2026-12-07\nTOTAL 8.48', confidence: 95 });
+  const draft = (await pending).data;
+  assert.match(draft.text, /TOTAL 8\.48/);
+  assert.deepEqual(draft.fields, { merchant: 'CAMPUS MARKET', purchaseDate: '2026-12-07', amount: '8.48' });
   const saved = (await request(receiptPath, { cookie: owner })).data.receipt;
   assert.equal(saved.merchant, original.merchant);
   assert.equal(saved.totalCents, 1000);

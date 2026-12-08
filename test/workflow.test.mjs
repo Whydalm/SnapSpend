@@ -43,10 +43,20 @@ test('receipts and attachments stay private and signing out revokes access', asy
   const payload = {
     merchant: 'Campus Cafe', purchaseDate: '2026-11-30', amount: '12.34', categoryId: food.id,
   };
+  const futurePurchase = { ...payload, purchaseDate: '9999-12-31' };
+  const futureCreate = await request('/receipts', {
+    method: 'POST', body: futurePurchase, cookie: owner, status: 400,
+  });
+  assert.equal(futureCreate.body.error, 'Purchase date cannot be in the future.');
+
   const { body: { receipt } } = await request('/receipts', {
     method: 'POST', body: payload, cookie: owner, status: 201,
   });
   const detail = '/receipts/' + receipt.id;
+  const futureEdit = await request(detail, { method: 'PUT', body: futurePurchase, cookie: owner, status: 400 });
+  assert.equal(futureEdit.body.error, 'Purchase date cannot be in the future.');
+  const savedDate = (await request(detail, { cookie: owner })).body.receipt.purchaseDate;
+  assert.equal(savedDate, payload.purchaseDate);
   const imagePath = detail + '/image';
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n9sAAAAASUVORK5CYII=',
@@ -89,6 +99,8 @@ test('receipts and attachments stay private and signing out revokes access', asy
 
   const november = '/reports/summary?month=2026-11';
   const december = '/reports/summary?month=2026-12';
+  const futureReport = await request('/reports/summary?month=9999-12', { cookie: owner, status: 400 });
+  assert.equal(futureReport.body.error, 'Report month cannot be in the future.');
   const { body: { receipts } } = await request('/receipts?search=CAFE&category=' + food.id, { cookie: owner });
   assert.deepEqual(receipts.map(entry => entry.id), [receipt.id]);
   assert.equal(receipts[0].hasImage, 1);
