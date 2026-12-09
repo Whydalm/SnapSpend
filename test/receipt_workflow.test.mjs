@@ -183,6 +183,29 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.equal(clearedReport.totalCents, 0);
   assert.deepEqual(clearedReport.monthsWithSpending, []);
 
+  const originalEmail = 'owner@example.test';
+  const currentPassword = 'Example%password';
+  const secondSession = await request('/auth/login', { method: 'POST', body: { email: originalEmail, password: currentPassword } });
+  assert.ok(secondSession.cookie);
+  const emailChange = { method: 'PUT', cookie: owner, body: { email: 'Owner.New@example.test', currentPassword } };
+  await request('/auth/email', { ...emailChange, cookie: undefined, status: 401 });
+  await request('/auth/email', { ...emailChange, body: { ...emailChange.body, currentPassword: 'Wrong%password' }, status: 403 });
+  await request('/auth/email', { ...emailChange, body: { ...emailChange.body, email: 'guest@example.test' }, status: 409 });
+  const { body: { user: updatedAccount } } = await request('/auth/email', emailChange);
+  assert.deepEqual(updatedAccount, { ...secondSession.body.user, email: 'owner.new@example.test' });
+  assert.deepEqual((await request('/auth/me', { cookie: owner })).body.user, updatedAccount);
+
+  const password = 'Updated%pass2';
+  const passwordChange = { method: 'PUT', cookie: owner, body: { currentPassword, password, passwordConfirmation: password } };
+  await request('/auth/password', { ...passwordChange, body: { ...passwordChange.body, passwordConfirmation: currentPassword }, status: 400 });
+  await request('/auth/password', passwordChange);
+  await request('/auth/me', { cookie: secondSession.cookie, status: 401 });
+  assert.deepEqual((await request('/auth/me', { cookie: owner })).body.user, updatedAccount);
+  await request('/auth/login', { method: 'POST', body: { email: originalEmail, password }, status: 401 });
+  await request('/auth/login', { method: 'POST', body: { email: updatedAccount.email, password: currentPassword }, status: 401 });
+  const newLogin = await request('/auth/login', { method: 'POST', body: { email: updatedAccount.email, password } });
+  assert.deepEqual(newLogin.body.user, updatedAccount);
+
   await request('/auth/logout', { method: 'POST', cookie: owner });
   await request('/receipts', { cookie: owner, status: 401 });
   await request(november, { cookie: owner, status: 401 });

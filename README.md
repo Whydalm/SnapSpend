@@ -34,6 +34,12 @@ node --test
 
 The test starts an HTTP server on a free local port and uses an in-memory database. It verifies receipt edits, monthly totals, access across accounts, and session revocation.
 
+## Bot verification
+
+SnapSpend supports [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/get-started/) for both sign-in and sign-up. Create a Managed widget, add the hostname you use to open SnapSpend, and copy `.env.example` to `.env`. Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` and restart the server. The site key is sent to the browser. Keep the secret in `.env`, which Git ignores.
+
+For a local preview of the widget, set `TURNSTILE_MODE=test` before starting the server. This uses Cloudflare's [public test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/), which accept test tokens. Remove the test setting to use your configured widget. With empty keys and no test mode, local development runs without verification.
+
 ## Current scope
 
 The prototype includes registration, sign-in and sign-out, default and custom categories, manual receipt entry, a filterable receipt history, and a monthly dashboard. It uses browser JavaScript, Node.js HTTP, SQLite, and server-side cookie sessions. The October 1 design proposed React, Express, PostgreSQL, JWTs, and Azure.
@@ -41,6 +47,8 @@ The prototype includes registration, sign-in and sign-out, default and custom ca
 Under **Overview**, use **Plan by category** to set spending amounts in CAD for the categories you choose. Their sum becomes the recurring monthly limit. The optional work and income questions help compare the plan with your income in the browser. Only spending limits are saved. The budget card compares overall and category limits with receipts for the selected month. Use **Set budget** to enter an overall limit directly or calculate one from income and a savings target.
 
 After signing up, you can set your first category plan or skip to Overview and set it up later.
+
+After signing in, use **Settings** to view your name and email or change your email or password. Both changes require your current password. Changing your password signs out other sessions. You can also choose a theme, font, text size, and start page. Appearance preferences are stored in the browser and apply to the sign-in and sign-up screens.
 
 Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you remove it. After removal, the upload form is available again. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 

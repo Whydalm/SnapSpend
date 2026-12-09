@@ -33,7 +33,8 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const settings = document.querySelector('#appearance-settings');
-    const toggle = settings.querySelector('summary');
+    document.querySelector('#settings-open').addEventListener('click', () => settings.showModal());
+    document.querySelector('#settings-close').addEventListener('click', () => settings.close());
     for (const control of settings.querySelectorAll('[data-preference]')) {
       const key = control.dataset.preference;
       control.value = preferences[key];
@@ -49,14 +50,5 @@
         }
       });
     }
-    settings.addEventListener('keydown', event => {
-      if (!settings.open || event.key !== 'Escape') return;
-      event.preventDefault();
-      settings.open = false;
-      toggle.focus();
-    });
-    document.addEventListener('pointerdown', event => {
-      if (!settings.contains(event.target)) settings.open = false;
-    });
   });
 })();

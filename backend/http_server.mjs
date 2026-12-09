@@ -15,6 +15,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['scripts/app_interface.js', 'text/javascript; charset=utf-8']],
   ['/preferences.js', ['scripts/user_preferences.js', 'text/javascript; charset=utf-8']],
+  ['/bot_verification.js', ['scripts/bot_verification.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles/app_styles.css', 'text/css; charset=utf-8']],
   ['/fonts/inter.ttf', ['fonts/inter.ttf', 'font/ttf']],
   ['/fonts/geist.ttf', ['fonts/geist.ttf', 'font/ttf']],
@@ -24,8 +25,13 @@ const assets = new Map([
 export function createApp({
   database = fileURLToPath(new URL('../data/snapspend.sqlite', import.meta.url)),
   recognize = createRecognizer(),
+  turnstile = null,
 } = {}) {
   const db = openStore(database);
+  const basePolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
+  const contentPolicy = turnstile
+    ? basePolicy + "; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com"
+    : basePolicy;
   const server = createServer(async (req, res) => {
     try {
       const host = req.headers.host;
@@ -38,7 +44,7 @@ export function createApp({
       }
       const url = new URL(req.url, 'http://localhost');
       const { pathname } = url;
-      if (pathname.startsWith('/api/auth/')) return await authRoute(db, req, res, pathname);
+      if (pathname.startsWith('/api/auth/')) return await authRoute(db, req, res, pathname, turnstile);
       if (pathname === '/api/categories' || pathname.startsWith('/api/categories/')) {
         return await categoriesRoute(db, req, res, pathname);
       }
@@ -53,13 +59,18 @@ export function createApp({
 
       const asset = req.method === 'GET' && assets.get(pathname);
       if (!asset) return res.writeHead(404).end('Not found');
-      const bytes = await readFile(new URL('../frontend/' + asset[0], import.meta.url));
+      const file = new URL('../frontend/' + asset[0], import.meta.url);
+      const pageConfig = pathname === '/' && turnstile;
+      const body = pageConfig
+        ? (await readFile(file, 'utf8')).replace('data-turnstile-site-key=""',
+          () => 'data-turnstile-site-key="' + turnstile.siteKey + '"' + (turnstile.testMode ? ' data-turnstile-test' : ''))
+        : await readFile(file);
       res.writeHead(200, {
         'Content-Type': asset[1],
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+        'Content-Security-Policy': contentPolicy,
       });
-      res.end(bytes);
+      res.end(body);
     } catch (error) {
       if (error instanceof HttpError) return json(res, error.status, { error: error.message });
       console.error(error);

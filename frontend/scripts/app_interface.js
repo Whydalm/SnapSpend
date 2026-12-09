@@ -1,3 +1,5 @@
+import { createBotVerification } from '/bot_verification.js';
+
 export function showStatus(message = '', error = false) {
   const status = document.querySelector('#status');
   status.textContent = message;
@@ -34,7 +36,14 @@ async function api(path, { method = 'GET', data, file } = {}) {
 const workspaceLinks = [...document.querySelectorAll('#navigation a')];
 const workspaceScreens = new Map([...document.querySelectorAll('#workspace [data-screen]')]
   .map(screen => ['#' + screen.dataset.screen, screen]));
+const appearanceSettings = document.querySelector('#appearance-settings');
+const settingsAccountName = document.querySelector('#settings-account-name');
+const settingsAccountEmail = document.querySelector('#settings-account-email');
+const settingsAccountStatus = document.querySelector('#settings-account-status');
+const settingsAccountForms = [...appearanceSettings.querySelectorAll('[data-account-change]')];
+const settingsAccountButtons = settingsAccountForms.map(form => form.querySelector('button'));
 let signedIn = false;
+let accountUpdateVersion = null;
 
 function startPageHash() {
   return document.documentElement.dataset.startPage === 'receipts' ? '#receipts' : '#overview';
@@ -50,6 +59,7 @@ function renderWorkspaceScreen(focus = false) {
     else link.removeAttribute('aria-current');
   }
   if (categoryDialog.open) categoryDialog.close();
+  if (appearanceSettings.open) appearanceSettings.close();
   window.scrollTo(0, 0);
   if (focus) workspaceScreens.get(route).querySelector('h1').focus({ preventScroll: true });
   if (!showCategories) return;
@@ -59,13 +69,17 @@ function renderWorkspaceScreen(focus = false) {
 
 function renderAccount(user, focus = false) {
   signedIn = Boolean(user);
+  displayAccountDetails(user);
+  for (const button of settingsAccountButtons) button.disabled = false;
   document.body.classList.toggle('auth-page', !signedIn);
   document.querySelector('#auth-navigation').hidden = signedIn;
   document.querySelector('#account').hidden = Boolean(user);
-  for (const id of ['workspace', 'navigation', 'logout']) {
+  if (!signedIn && appearanceSettings.open) appearanceSettings.close();
+  for (const id of ['workspace', 'navigation', 'logout', 'settings-open']) {
     document.getElementById(id).hidden = !user;
   }
   if (signedIn) {
+    botVerification.show();
     if (location.hash === '#sign-in' || location.hash === '#sign-up') {
       history.replaceState(null, '', startPageHash());
     }
@@ -78,20 +92,87 @@ const accountForms = new Map([
   ['register', document.querySelector('#register-form')],
 ]);
 const accountButtons = Array.from(accountForms.values(), form => form.querySelector('button'));
-const signUpForm = accountForms.get('register');
-const passwordConfirmation = signUpForm.elements.passwordConfirmation;
+const botVerification = createBotVerification();
 let signingIn = false;
 
-signUpForm.addEventListener('input', () => {
-  const matches = !passwordConfirmation.value || passwordConfirmation.value === signUpForm.elements.password.value;
-  passwordConfirmation.setCustomValidity(matches ? '' : 'Passwords must match.');
+function bindPasswordConfirmation(form) {
+  const confirmation = form.elements.passwordConfirmation;
+  if (!confirmation) return;
+  form.addEventListener('input', () => {
+    const matches = !confirmation.value || confirmation.value === form.elements.password.value;
+    confirmation.setCustomValidity(matches ? '' : 'Passwords must match.');
+  });
+  form.addEventListener('reset', () => confirmation.setCustomValidity(''));
+}
+
+bindPasswordConfirmation(accountForms.get('register'));
+
+function displayAccountDetails(user) {
+  settingsAccountName.textContent = user?.name ?? '';
+  settingsAccountEmail.textContent = user?.email ?? '';
+}
+
+function showAccountSettingsStatus(message = '', error = false) {
+  settingsAccountStatus.textContent = message;
+  settingsAccountStatus.hidden = !message;
+  settingsAccountStatus.classList.toggle('error', error);
+  if (message && appearanceSettings.open) settingsAccountStatus.scrollIntoView({ block: 'nearest' });
+}
+
+for (const form of settingsAccountForms) {
+  bindPasswordConfirmation(form);
+  const editor = form.closest('details');
+  editor.addEventListener('toggle', () => {
+    if (!editor.open) form.reset();
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const version = workspaceVersion;
+    if (!signedIn || accountUpdateVersion === version) return;
+    accountUpdateVersion = version;
+    for (const button of settingsAccountButtons) button.disabled = true;
+    showAccountSettingsStatus();
+    const field = form.dataset.accountChange;
+    try {
+      const data = Object.fromEntries(new FormData(form));
+      const { user } = await api('/auth/' + field, { method: 'PUT', data });
+      if (version !== workspaceVersion) return;
+      displayAccountDetails(user);
+      form.reset();
+      editor.open = false;
+      if (appearanceSettings.open) {
+        editor.querySelector('summary').focus({ preventScroll: true });
+        showAccountSettingsStatus(field === 'email' ? 'Email updated.' : 'Password updated.');
+      }
+    } catch (error) {
+      if (version !== workspaceVersion) return;
+      if (error.status === 401) handleWorkspaceError(error, version);
+      else if (appearanceSettings.open) showAccountSettingsStatus(error.message, true);
+      else showStatus(error.message, true);
+    } finally {
+      if (accountUpdateVersion === version) {
+        accountUpdateVersion = null;
+        for (const button of settingsAccountButtons) button.disabled = false;
+      }
+    }
+  });
+}
+
+appearanceSettings.addEventListener('close', () => {
+  if (appearanceSettings.open) return;
+  for (const form of settingsAccountForms) {
+    form.reset();
+    form.closest('details').open = false;
+  }
+  showAccountSettingsStatus();
 });
-signUpForm.addEventListener('reset', () => passwordConfirmation.setCustomValidity(''));
 
 function renderAuthMode(focus = false) {
   const signUp = location.hash === '#sign-up';
   accountForms.get('login').hidden = signUp;
   accountForms.get('register').hidden = !signUp;
+  const action = signUp ? 'register' : 'login';
+  botVerification.show(action, accountForms.get(action));
   document.querySelector('#account-title').textContent = signUp ? 'Sign up' : 'Sign in';
   document.querySelector('#account-intro').textContent = signUp
     ? 'Start tracking your spending with SnapSpend.'
@@ -129,14 +210,19 @@ for (const [action, form] of accountForms) {
     signingIn = true;
     for (const button of accountButtons) button.disabled = true;
     showStatus();
+    let submitted = false;
     try {
       const data = Object.fromEntries(new FormData(form));
+      const token = botVerification.takeToken(action);
+      if (token) data.turnstileToken = token;
+      submitted = true;
       const { user } = await api('/auth/' + action, { method: 'POST', data });
       for (const accountForm of accountForms.values()) accountForm.reset();
       enterWorkspace(user, true, action === 'register');
     } catch (error) {
       showStatus(error.message, true);
     } finally {
+      if (submitted) botVerification.reset(action);
       signingIn = false;
       for (const button of accountButtons) button.disabled = false;
     }

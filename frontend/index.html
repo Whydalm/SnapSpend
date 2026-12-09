@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-turnstile-site-key="">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,38 +21,7 @@
         <a href="#receipts">Receipts</a>
       </nav>
       <button id="logout" class="secondary" hidden>Sign out</button>
-      <details id="appearance-settings" class="settings">
-        <summary>Settings</summary>
-        <div class="panel fields settings-panel">
-          <label>Theme
-            <select data-preference="theme">
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-              <option value="system">Follow system</option>
-            </select>
-          </label>
-          <label>Font
-            <select data-preference="font">
-              <option value="system">System</option>
-              <option value="inter">Inter</option>
-              <option value="geist">Geist Sans</option>
-              <option value="manrope">Manrope</option>
-            </select>
-          </label>
-          <label>Text size
-            <select data-preference="textSize">
-              <option value="standard">Standard</option>
-              <option value="large">Large</option>
-            </select>
-          </label>
-          <label>Start page
-            <select data-preference="startPage">
-              <option value="overview">Overview</option>
-              <option value="receipts">Receipts</option>
-            </select>
-          </label>
-        </div>
-      </details>
+      <button id="settings-open" class="secondary" type="button" aria-haspopup="dialog" aria-controls="appearance-settings" hidden>Settings</button>
     </div>
   </header>
   <main class="wrap">
@@ -65,7 +34,7 @@
       <form id="login-form" class="fields" aria-label="Sign in">
         <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="username" maxlength="254" required>
         <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" minlength="8" maxlength="128" required>
-        <button>Sign in</button>
+        <button type="submit">Sign in</button>
       </form>
       <form id="register-form" class="fields" aria-label="Sign up" hidden>
         <input name="name" placeholder="Name" aria-label="Name" autocomplete="name" maxlength="80" required>
@@ -75,8 +44,14 @@
           <p id="password-requirements" class="muted">Use 8–16 characters, including an uppercase letter and a special character like %.</p>
         </div>
         <input name="passwordConfirmation" type="password" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password" minlength="8" maxlength="16" required>
-        <button>Sign up</button>
+        <button type="submit">Sign up</button>
       </form>
+      <div id="auth-verification" class="auth-verification fields" hidden>
+        <div id="turnstile-widget"></div>
+        <p id="turnstile-test-note" class="muted" hidden>Turnstile test mode</p>
+        <p id="turnstile-status" class="muted" role="status"></p>
+        <div><button id="turnstile-retry" class="secondary" type="button" hidden>Retry verification</button></div>
+      </div>
     </section>
     <dialog id="budget-setup" class="panel budget-setup-dialog" aria-labelledby="budget-setup-title" aria-describedby="budget-setup-intro">
       <h2 id="budget-setup-title" tabindex="-1" autofocus>Set up your monthly budget</h2>
@@ -85,6 +60,74 @@
       <div class="actions"><button id="budget-setup-skip" class="secondary" type="button">Skip for now</button></div>
     </dialog>
     <div id="workspace" hidden>
+      <dialog id="appearance-settings" class="panel settings-dialog" aria-labelledby="settings-title">
+        <div class="row dialog-heading">
+          <h2 id="settings-title">Settings</h2>
+          <button id="settings-close" class="secondary" type="button" autofocus>Close</button>
+        </div>
+        <section class="settings-account" aria-labelledby="settings-account-title">
+          <h3 id="settings-account-title">Account</h3>
+          <dl class="settings-profile">
+            <dt>Name</dt>
+            <dd id="settings-account-name"></dd>
+            <dt>Email</dt>
+            <dd id="settings-account-email"></dd>
+          </dl>
+          <details>
+            <summary>Change email</summary>
+            <form class="fields" data-account-change="email">
+              <label>New email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+              <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+              <div><button>Save email</button></div>
+            </form>
+          </details>
+          <details>
+            <summary>Change password</summary>
+            <form class="fields" data-account-change="password">
+              <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+              <label>New password
+                <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}]).{8,16}" aria-describedby="settings-password-requirements" required>
+              </label>
+              <p id="settings-password-requirements" class="muted">Use 8–16 characters, including an uppercase letter and a special character like %.</p>
+              <label>Confirm new password <input name="passwordConfirmation" type="password" autocomplete="new-password" minlength="8" maxlength="16" required></label>
+              <div><button>Save password</button></div>
+            </form>
+          </details>
+          <p id="settings-account-status" class="notice" role="status" hidden></p>
+        </section>
+        <section aria-labelledby="settings-appearance-title">
+          <h3 id="settings-appearance-title">Appearance</h3>
+          <div class="fields settings-fields">
+            <label>Theme
+              <select data-preference="theme">
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="system">Follow system</option>
+              </select>
+            </label>
+            <label>Font
+              <select data-preference="font">
+                <option value="system">System</option>
+                <option value="inter">Inter</option>
+                <option value="geist">Geist Sans</option>
+                <option value="manrope">Manrope</option>
+              </select>
+            </label>
+            <label>Text size
+              <select data-preference="textSize">
+                <option value="standard">Standard</option>
+                <option value="large">Large</option>
+              </select>
+            </label>
+            <label>Start page
+              <select data-preference="startPage">
+                <option value="overview">Overview</option>
+                <option value="receipts">Receipts</option>
+              </select>
+            </label>
+          </div>
+        </section>
+      </dialog>
       <section id="overview-screen" data-screen="overview" aria-labelledby="overview-title">
         <div class="row overview-head">
           <h1 id="overview-title" tabindex="-1">Spending overview</h1>
@@ -243,7 +286,7 @@
         </dialog>
       </section>
       <dialog id="categories" class="panel category-dialog" aria-labelledby="categories-title">
-        <div class="row category-dialog-head">
+        <div class="row dialog-heading">
           <h2 id="categories-title">Categories</h2>
           <button id="category-close" class="secondary" type="button" autofocus>Close</button>
         </div>
