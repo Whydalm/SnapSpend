@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { suggestReceiptFields } from '../receipt-fields.mjs';
+import { suggestReceiptFields } from '../backend/ocr/receipt_fields.mjs';
 
 test('suggestions prefer a labeled purchase date and the grand total', () => {
   const text = [

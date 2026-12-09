@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { cleanText, HttpError, json, readJson } from './http.mjs';
-import { seedCategories, transaction } from './store.mjs';
+import { seedCategories, transaction } from '../../db/database.mjs';
+import { cleanText, HttpError, json, readJson } from '../http_helpers.mjs';
 
 const deriveKey = promisify(scrypt);
 const sessionSeconds = 7 * 24 * 60 * 60;

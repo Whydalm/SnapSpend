@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { createRecognizer } from '../ocr.mjs';
+import { createRecognizer } from '../backend/ocr/receipt_recognizer.mjs';
 import { createApp } from '../server.mjs';
 
-const image = await readFile(new URL('./fixtures/receipt.png', import.meta.url));
+const image = await readFile(new URL('./fixtures/sample_receipt.png', import.meta.url));
 
 test('local OCR reads receipt text and can recover after a bad image', { timeout: 30_000 }, async () => {
   const recognize = createRecognizer();

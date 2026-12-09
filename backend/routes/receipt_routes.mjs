@@ -1,6 +1,6 @@
-import { requireUser } from './auth.mjs';
-import { cleanText, HttpError, json, readJson } from './http.mjs';
-import { receiptImageRoute } from './receipt-images.mjs';
+import { cleanText, HttpError, json, readJson } from '../http_helpers.mjs';
+import { requireUser } from './auth_routes.mjs';
+import { receiptImageRoute } from './receipt_image_routes.mjs';
 
 const receiptFields = `
   SELECT r.id, r.merchant, r.purchase_date AS purchaseDate,

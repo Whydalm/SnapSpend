@@ -1,5 +1,6 @@
-import { requireUser } from './auth.mjs';
-import { cleanText, HttpError, json, readJson } from './http.mjs';
+import { transaction } from '../../db/database.mjs';
+import { cleanText, HttpError, json, readJson } from '../http_helpers.mjs';
+import { requireUser } from './auth_routes.mjs';
 
 export async function categoriesRoute(db, req, res, pathname) {
   const user = requireUser(db, req);
@@ -11,6 +12,15 @@ export async function categoriesRoute(db, req, res, pathname) {
   }
 
   const id = pathname.match(/^\/api\/categories\/([1-9]\d*)$/)?.[1];
+  if (req.method === 'DELETE' && id) {
+    transaction(db, () => {
+      db.prepare('UPDATE receipts SET category_id = NULL WHERE user_id = ? AND category_id = ?').run(user.id, id);
+      const deleted = db.prepare('DELETE FROM categories WHERE user_id = ? AND id = ?').run(user.id, id);
+      if (!deleted.changes) throw new HttpError(404, 'Category not found.');
+    });
+    return json(res, 200, { ok: true });
+  }
+
   const isCreate = req.method === 'POST' && pathname === '/api/categories';
   const isEdit = req.method === 'PUT' && id;
   if (!isCreate && !isEdit) throw new HttpError(404, 'Category endpoint not found.');

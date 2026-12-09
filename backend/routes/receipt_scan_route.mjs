@@ -1,6 +1,6 @@
-import { requireUser } from './auth.mjs';
-import { HttpError, json } from './http.mjs';
-import { suggestReceiptFields } from './receipt-fields.mjs';
+import { HttpError, json } from '../http_helpers.mjs';
+import { suggestReceiptFields } from '../ocr/receipt_fields.mjs';
+import { requireUser } from './auth_routes.mjs';
 
 export async function receiptScanRoute(db, req, res, receiptId, recognize) {
   const user = requireUser(db, req);

@@ -1,5 +1,5 @@
 import { fork } from 'node:child_process';
-import { HttpError } from './http.mjs';
+import { HttpError } from '../http_helpers.mjs';
 
 export function createRecognizer({ timeoutMs = 45_000 } = {}) {
   let busy = false;
@@ -9,7 +9,7 @@ export function createRecognizer({ timeoutMs = 45_000 } = {}) {
     busy = true;
     try {
       return await new Promise((resolve, reject) => {
-        const child = fork(new URL('./ocr-worker.mjs', import.meta.url), {
+        const child = fork(new URL('./ocr_worker.mjs', import.meta.url), {
           execArgv: [],
           stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });

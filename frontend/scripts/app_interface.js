@@ -36,9 +36,14 @@ const workspaceScreens = new Map([...document.querySelectorAll('#workspace [data
   .map(screen => ['#' + screen.dataset.screen, screen]));
 let signedIn = false;
 
+function startPageHash() {
+  return document.documentElement.dataset.startPage === 'receipts' ? '#receipts' : '#overview';
+}
+
 function renderWorkspaceScreen(focus = false) {
   const showCategories = location.hash === '#categories';
-  const route = showCategories ? '#receipts' : (workspaceScreens.has(location.hash) ? location.hash : '#overview');
+  const route = showCategories ? '#receipts' : (workspaceScreens.has(location.hash) ? location.hash : startPageHash());
+  if (route !== '#overview') closeMonthPicker();
   for (const [hash, screen] of workspaceScreens) screen.hidden = hash !== route;
   for (const link of workspaceLinks) {
     if (link.hash === route) link.setAttribute('aria-current', 'page');
@@ -62,7 +67,7 @@ function renderAccount(user, focus = false) {
   }
   if (signedIn) {
     if (location.hash === '#sign-in' || location.hash === '#sign-up') {
-      history.replaceState(null, '', '#overview');
+      history.replaceState(null, '', startPageHash());
     }
     renderWorkspaceScreen(focus);
   } else renderAuthMode();
@@ -161,8 +166,12 @@ const categoryTitle = document.querySelector('#category-form-title');
 const categoryList = document.querySelector('#category-list');
 const categorySave = document.querySelector('#category-save');
 const categoryCancel = document.querySelector('#category-cancel');
+const categoryClose = document.querySelector('#category-close');
+const categoryDeleteDialog = document.querySelector('#category-delete');
+const categoryDeleteName = document.querySelector('#category-delete-name');
 let workspaceVersion = 0;
 let categoryId = null;
+let categoryToDelete = null;
 
 function showCategoryStatus(message = '', error = false) {
   categoryStatus.textContent = message;
@@ -177,9 +186,11 @@ function openCategoryDialog() {
 for (const button of document.querySelectorAll('[data-open-categories]')) {
   button.addEventListener('click', openCategoryDialog);
 }
-document.querySelector('#category-close').addEventListener('click', () => categoryDialog.close());
+categoryClose.addEventListener('click', () => categoryDialog.close());
 categoryDialog.addEventListener('close', () => {
   if (categoryDialog.open) return;
+  categoryToDelete = null;
+  if (categoryDeleteDialog.open) categoryDeleteDialog.close();
   resetCategoryForm();
   showCategoryStatus();
 });
@@ -204,6 +215,14 @@ function editCategory(category) {
   categoryForm.elements.name.focus();
 }
 
+function confirmCategoryDeletion(category) {
+  if (categorySave.disabled || categoryDeleteDialog.open) return;
+  categoryToDelete = category;
+  categoryDeleteName.textContent = category.name;
+  categoryDeleteDialog.returnValue = 'cancel';
+  categoryDeleteDialog.showModal();
+}
+
 async function refreshCategories(version) {
   const { categories } = await api('/categories');
   if (version !== workspaceVersion) return;
@@ -221,13 +240,21 @@ async function refreshCategories(version) {
     const edit = element('button', 'Edit', 'secondary');
     edit.setAttribute('aria-label', 'Edit ' + category.name);
     edit.addEventListener('click', () => editCategory(category));
-    row.append(name, edit);
+    const remove = element('button', 'Delete', 'secondary category-remove');
+    remove.setAttribute('aria-label', 'Delete ' + category.name);
+    remove.addEventListener('click', () => confirmCategoryDeletion(category));
+    const actions = element('div', null, 'actions');
+    actions.append(edit, remove);
+    row.append(name, actions);
     return row;
   }));
+  if (!categories.length) categoryList.append(element('li', 'No categories yet.', 'empty'));
 }
 
 function clearWorkspace() {
   workspaceVersion++;
+  categoryToDelete = null;
+  if (categoryDeleteDialog.open) categoryDeleteDialog.close();
   if (categoryDialog.open) categoryDialog.close();
   resetCategoryForm();
   categorySave.disabled = false;
@@ -263,22 +290,23 @@ function enterWorkspace(user, focus = false, setupBudget = false) {
 }
 
 categoryCancel.addEventListener('click', resetCategoryForm);
-categoryForm.addEventListener('submit', async event => {
-  event.preventDefault();
+async function mutateCategory(id, options, message) {
   if (categorySave.disabled) return;
   categorySave.disabled = true;
   categoryCancel.disabled = true;
   const version = workspaceVersion;
-  const id = categoryId;
-  const data = Object.fromEntries(new FormData(categoryForm));
   showCategoryStatus();
   try {
-    await api(id ? '/categories/' + id : '/categories', { method: id ? 'PUT' : 'POST', data });
+    await api(id ? '/categories/' + id : '/categories', options);
     if (version !== workspaceVersion) return;
-    resetCategoryForm();
+    if (options.method !== 'DELETE' || id === categoryId) resetCategoryForm();
+    if (options.method === 'DELETE' && receiptQuery.get('category') === String(id)) receiptQuery.delete('category');
     await refreshCategories(version);
     await Promise.all([refreshReceipts(version), refreshSummary(version)]);
-    if (version === workspaceVersion && categoryDialog.open) showCategoryStatus(id ? 'Category updated.' : 'Category added.');
+    if (version === workspaceVersion && categoryDialog.open) {
+      showCategoryStatus(message);
+      if (!categoryDialog.contains(document.activeElement)) categoryClose.focus();
+    }
   } catch (error) {
     if (version !== workspaceVersion) return;
     if (error.status === 401 || !categoryDialog.open) handleWorkspaceError(error, version);
@@ -288,6 +316,22 @@ categoryForm.addEventListener('submit', async event => {
       categorySave.disabled = false;
       categoryCancel.disabled = false;
     }
+  }
+}
+
+categoryForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const id = categoryId;
+  const data = Object.fromEntries(new FormData(categoryForm));
+  void mutateCategory(id, { method: id ? 'PUT' : 'POST', data }, id ? 'Category updated.' : 'Category added.');
+});
+
+categoryDeleteDialog.addEventListener('close', () => {
+  if (categoryDeleteDialog.open) return;
+  const category = categoryToDelete;
+  categoryToDelete = null;
+  if (categoryDialog.open && category && categoryDeleteDialog.returnValue === 'delete') {
+    void mutateCategory(category.id, { method: 'DELETE' }, 'Category deleted.');
   }
 });
 
@@ -691,7 +735,14 @@ photoScanReview.addEventListener('click', async () => {
 });
 
 const overview = document.querySelector('#overview-screen');
-const reportMonthInput = document.querySelector('#report-month');
+const reportMonthButton = document.querySelector('#report-month');
+const reportMonthLabel = document.querySelector('#report-month-label');
+const monthPicker = reportMonthButton.closest('.month-picker');
+const monthPopover = document.querySelector('#month-popover');
+const monthOptions = document.querySelector('#month-options');
+const monthYearLabel = document.querySelector('#month-picker-year');
+const previousMonthYear = document.querySelector('#month-prev-year');
+const nextMonthYear = document.querySelector('#month-next-year');
 const summaryView = document.querySelector('#summary');
 const overviewDetails = document.querySelector('#overview-details');
 const spendingChart = document.querySelector('#spending-chart');
@@ -724,9 +775,13 @@ const budgetSetupFields = document.querySelector('#budget-setup-fields');
 const budgetSetupSkip = document.querySelector('#budget-setup-skip');
 const budgetCategoryLink = document.querySelector('#budget-category-link');
 const percent = new Intl.NumberFormat('en-CA', { style: 'percent', maximumFractionDigits: 1 });
+const fullMonthName = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const shortMonthName = new Intl.DateTimeFormat('en-CA', { month: 'short', timeZone: 'UTC' });
 let reportMonth;
 let summaryLoad = 0;
 let monthSwipe = null;
+let pickerYear;
+let spendingMonths = new Set();
 let budgetCents = null;
 let monthTotalCents = 0;
 let budgetCategories = [];
@@ -737,11 +792,48 @@ function currentReportMonth() {
   return localDate().slice(0, 7);
 }
 
+function updateMonthLabel() {
+  const label = fullMonthName.format(new Date(reportMonth + '-01T00:00:00Z'));
+  reportMonthLabel.textContent = label;
+  reportMonthButton.setAttribute('aria-label', 'Month: ' + label);
+}
+
+function closeMonthPicker(restoreFocus = false) {
+  if (monthPopover.hidden) return;
+  monthPopover.hidden = true;
+  reportMonthButton.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) reportMonthButton.focus();
+}
+
+function renderMonthOptions() {
+  const current = currentReportMonth();
+  const focusedMonth = document.activeElement?.dataset.month;
+  monthYearLabel.textContent = pickerYear;
+  previousMonthYear.disabled = pickerYear <= 1000;
+  nextMonthYear.disabled = pickerYear >= Number(current.slice(0, 4));
+  const buttons = Array.from({ length: 12 }, (_, index) => {
+    const month = pickerYear + '-' + String(index + 1).padStart(2, '0');
+    const date = new Date(month + '-01T00:00:00Z');
+    const hasSpending = spendingMonths.has(month);
+    const button = element('button', shortMonthName.format(date), 'secondary month-option');
+    button.type = 'button';
+    button.dataset.month = month;
+    button.disabled = month > current;
+    button.toggleAttribute('data-spending', hasSpending);
+    button.setAttribute('aria-pressed', String(month === reportMonth));
+    button.setAttribute('aria-label', fullMonthName.format(date) + (hasSpending ? ', has spending' : ''));
+    return button;
+  });
+  monthOptions.replaceChildren(...buttons);
+  if (focusedMonth) buttons.find(button => button.dataset.month === focusedMonth)?.focus();
+}
+
 function resetSummary() {
   closeBudgetSetup(false);
   reportMonth = currentReportMonth();
-  reportMonthInput.max = reportMonth;
-  reportMonthInput.value = reportMonth;
+  spendingMonths = new Set();
+  closeMonthPicker();
+  updateMonthLabel();
   monthSwipe = null;
   summaryView.replaceChildren();
   spendingChart.replaceChildren();
@@ -1042,6 +1134,8 @@ async function refreshSummary(version) {
   if (version !== workspaceVersion || load !== summaryLoad) return;
 
   const { totalCents, receiptCount, groups } = result;
+  spendingMonths = new Set(result.monthsWithSpending);
+  if (!monthPopover.hidden) renderMonthOptions();
   budgetCents = result.budgetCents ?? null;
   budgetAllocations = result.allocations ?? [];
   spendingGroups = groups;
@@ -1065,29 +1159,62 @@ async function refreshSummary(version) {
   overviewDetails.hidden = false;
 }
 
+document.addEventListener('snapspend:themechange', () => {
+  if (overviewDetails.hidden) return;
+  spendingChart.replaceChildren(categoryChart(spendingGroups, monthTotalCents));
+});
+
 function selectReportMonth(month) {
-  const current = currentReportMonth();
-  reportMonthInput.max = current;
-  if (!/^[1-9]\d{3}-(?:0[1-9]|1[0-2])$/.test(month) || month > current) {
-    reportMonthInput.value = reportMonth;
-    return;
-  }
+  if (month > currentReportMonth()) return;
   if (month === reportMonth) return;
   reportMonth = month;
-  reportMonthInput.value = month;
+  updateMonthLabel();
   const version = workspaceVersion;
   showStatus();
   refreshSummary(version).catch(error => handleWorkspaceError(error, version));
 }
 
-reportMonthInput.addEventListener('focus', () => {
-  reportMonthInput.max = currentReportMonth();
+reportMonthButton.addEventListener('click', () => {
+  if (!monthPopover.hidden) {
+    closeMonthPicker();
+    return;
+  }
+  pickerYear = Number(reportMonth.slice(0, 4));
+  renderMonthOptions();
+  monthPopover.hidden = false;
+  reportMonthButton.setAttribute('aria-expanded', 'true');
+  monthOptions.querySelector('[aria-pressed="true"]')?.focus();
 });
-reportMonthInput.addEventListener('change', () => selectReportMonth(reportMonthInput.value));
+
+function shiftMonthYear(direction, button) {
+  pickerYear += direction;
+  renderMonthOptions();
+  if (button.disabled) monthOptions.querySelector('button:enabled')?.focus();
+}
+
+previousMonthYear.addEventListener('click', () => shiftMonthYear(-1, previousMonthYear));
+nextMonthYear.addEventListener('click', () => shiftMonthYear(1, nextMonthYear));
+monthOptions.addEventListener('click', event => {
+  const option = event.target.closest('button[data-month]');
+  if (!option || option.disabled) return;
+  selectReportMonth(option.dataset.month);
+  closeMonthPicker(true);
+});
+monthPicker.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || monthPopover.hidden) return;
+  event.preventDefault();
+  closeMonthPicker(true);
+});
+monthPicker.addEventListener('focusout', event => {
+  if (event.relatedTarget && !monthPicker.contains(event.relatedTarget)) closeMonthPicker();
+});
+document.addEventListener('pointerdown', event => {
+  if (!monthPicker.contains(event.target)) closeMonthPicker();
+});
 
 overview.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'touch') return;
-  monthSwipe = event.isPrimary && !budgetPanel.contains(event.target) && !event.target.closest('label')
+  monthSwipe = event.isPrimary && !budgetPanel.contains(event.target) && !monthPicker.contains(event.target)
     ? { id: event.pointerId, x: event.clientX, y: event.clientY }
     : null;
 });

@@ -13,6 +13,19 @@ node server.mjs
 
 Open [SnapSpend](http://127.0.0.1:3000). The app stores accounts, categories, and receipts in `data/snapspend.sqlite`. To use a different port, set `$env:PORT` before starting the server. The server listens on your own computer.
 
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `server.mjs` | Starts the local web server |
+| `frontend/` | Page markup, browser scripts, styles, and local fonts with licenses |
+| `backend/http_server.mjs` | HTTP routing and frontend asset delivery |
+| `backend/routes/` | API handlers for accounts, categories, receipts, budgets, and reports |
+| `backend/ocr/` | Receipt recognition, the Tesseract worker, and extraction of receipt fields |
+| `db/database.mjs` | SQLite schema and database setup |
+| `data/` | Local SQLite file created when the app runs |
+| `test/` | Integration tests, receipt parser tests, and a sample receipt |
+
 ## Run the integration test
 
 ```powershell

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SnapSpend</title>
+  <script src="/preferences.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -20,6 +21,38 @@
         <a href="#receipts">Receipts</a>
       </nav>
       <button id="logout" class="secondary" hidden>Sign out</button>
+      <details id="appearance-settings" class="settings">
+        <summary>Settings</summary>
+        <div class="panel fields settings-panel">
+          <label>Theme
+            <select data-preference="theme">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="system">Follow system</option>
+            </select>
+          </label>
+          <label>Font
+            <select data-preference="font">
+              <option value="system">System</option>
+              <option value="inter">Inter</option>
+              <option value="geist">Geist Sans</option>
+              <option value="manrope">Manrope</option>
+            </select>
+          </label>
+          <label>Text size
+            <select data-preference="textSize">
+              <option value="standard">Standard</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label>Start page
+            <select data-preference="startPage">
+              <option value="overview">Overview</option>
+              <option value="receipts">Receipts</option>
+            </select>
+          </label>
+        </div>
+      </details>
     </div>
   </header>
   <main class="wrap">
@@ -55,7 +88,22 @@
       <section id="overview-screen" data-screen="overview" aria-labelledby="overview-title">
         <div class="row overview-head">
           <h1 id="overview-title" tabindex="-1">Spending overview</h1>
-          <label>Month <input id="report-month" type="month" min="1000-01" required aria-describedby="month-swipe-hint"></label>
+          <div class="month-picker">
+            <span class="month-caption">Month</span>
+            <button id="report-month" class="secondary" type="button" aria-expanded="false" aria-controls="month-popover" aria-describedby="month-swipe-hint">
+              <span id="report-month-label"></span>
+              <span class="month-icon" aria-hidden="true"></span>
+            </button>
+            <div id="month-popover" class="panel month-popover" role="group" aria-label="Choose a report month" hidden>
+              <div class="row month-year">
+                <button id="month-prev-year" class="secondary" type="button" aria-label="Previous year">Prev</button>
+                <strong id="month-picker-year" aria-live="polite"></strong>
+                <button id="month-next-year" class="secondary" type="button" aria-label="Next year">Next</button>
+              </div>
+              <div id="month-options" class="month-options" role="group" aria-label="Months"></div>
+              <p class="month-legend muted">Has spending</p>
+            </div>
+          </div>
         </div>
         <p id="month-swipe-hint" class="muted month-swipe-hint">Swipe left or right to change the month.</p>
         <div id="summary" class="grid" aria-live="polite"></div>
@@ -215,6 +263,17 @@
             <ul id="category-list" class="record-list"></ul>
           </div>
         </div>
+      </dialog>
+      <dialog id="category-delete" class="panel confirm-dialog" aria-labelledby="category-delete-title" aria-describedby="category-delete-name category-delete-details">
+        <form method="dialog">
+          <h3 id="category-delete-title">Delete category?</h3>
+          <p id="category-delete-name"></p>
+          <p id="category-delete-details" class="muted">Receipts in this category will become uncategorized. Its category budget will be removed.</p>
+          <div class="actions confirm-actions">
+            <button value="cancel" class="secondary" autofocus>Cancel</button>
+            <button value="delete" class="danger">Delete category</button>
+          </div>
+        </form>
       </dialog>
     </div>
   </main>

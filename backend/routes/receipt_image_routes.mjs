@@ -1,5 +1,5 @@
-import { requireUser } from './auth.mjs';
-import { HttpError, json, readBody } from './http.mjs';
+import { HttpError, json, readBody } from '../http_helpers.mjs';
+import { requireUser } from './auth_routes.mjs';
 
 const maxImageBytes = 5 * 1024 * 1024;
 const signatures = new Map([

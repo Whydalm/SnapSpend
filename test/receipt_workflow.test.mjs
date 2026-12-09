@@ -124,12 +124,15 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.deepEqual((await request('/receipts', { cookie: guest })).body.receipts, []);
   await request(detail, { cookie: guest, status: 404 });
   await request(detail, { method: 'DELETE', cookie: guest, status: 404 });
-  assert.equal((await request(november, { cookie: guest })).body.totalCents, 0);
+  const guestSummary = (await request(november, { cookie: guest })).body;
+  assert.equal(guestSummary.totalCents, 0);
+  assert.deepEqual(guestSummary.monthsWithSpending, []);
 
   await request(detail, { method: 'PUT', body: { ...payload, amount: '22.06' }, cookie: owner });
   const updated = (await request(november, { cookie: owner })).body;
   assert.equal(updated.totalCents, 2206);
   assert.equal(updated.receiptCount, 1);
+  assert.deepEqual(updated.monthsWithSpending, ['2026-11']);
   assert.equal(updated.groups[0].categoryId, food.id);
   assert.equal(updated.budgetCents, null);
 
@@ -158,10 +161,27 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.equal(removedBudget.budgetCents, null);
   assert.deepEqual(removedBudget.allocations, []);
 
+  const categoryPath = '/categories/' + food.id;
+  await request('/budget', { ...setBudget, cookie: owner, body: { budgetCents: 3000, allocations } });
+  await request(categoryPath, { method: 'DELETE', cookie: guest, status: 404 });
+  assert.equal((await request(detail, { cookie: owner })).body.receipt.categoryId, food.id);
+  await request(categoryPath, { method: 'DELETE', cookie: owner });
+  await request(categoryPath, { method: 'DELETE', cookie: owner, status: 404 });
+  const retainedReceipt = (await request(detail, { cookie: owner })).body.receipt;
+  assert.equal(retainedReceipt.categoryId, null);
+  assert.equal(retainedReceipt.hasImage, 1);
+  const reportAfterCategoryDelete = (await request(november, { cookie: owner })).body;
+  assert.equal(reportAfterCategoryDelete.totalCents, 2206);
+  assert.equal(reportAfterCategoryDelete.groups[0].name, 'Uncategorized');
+  assert.equal(reportAfterCategoryDelete.budgetCents, 3000);
+  assert.deepEqual(reportAfterCategoryDelete.allocations, []);
+
   assert.equal((await request(december, { cookie: owner })).body.totalCents, 0);
   await request(detail, { method: 'DELETE', cookie: owner });
   await request(imagePath, { cookie: owner, status: 404 });
-  assert.equal((await request(november, { cookie: owner })).body.totalCents, 0);
+  const clearedReport = (await request(november, { cookie: owner })).body;
+  assert.equal(clearedReport.totalCents, 0);
+  assert.deepEqual(clearedReport.monthsWithSpending, []);
 
   await request('/auth/logout', { method: 'POST', cookie: owner });
   await request('/receipts', { cookie: owner, status: 401 });

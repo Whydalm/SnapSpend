@@ -1,6 +1,6 @@
-import { requireUser } from './auth.mjs';
-import { HttpError, json } from './http.mjs';
-import { readBudgetAllocations } from './budgets.mjs';
+import { HttpError, json } from '../http_helpers.mjs';
+import { requireUser } from './auth_routes.mjs';
+import { readBudgetAllocations } from './budget_routes.mjs';
 
 export function summaryRoute(db, req, res, url) {
   if (req.method !== 'GET') throw new HttpError(404, 'Report endpoint not found.');
@@ -26,5 +26,14 @@ export function summaryRoute(db, req, res, url) {
   const receiptCount = groups.reduce((sum, group) => sum + group.receiptCount, 0);
   const budget = db.prepare('SELECT limit_cents FROM budgets WHERE user_id = ?').get(user.id);
   const allocations = budget ? readBudgetAllocations(db, user.id) : [];
-  return json(res, 200, { month, totalCents, receiptCount, groups, budgetCents: budget?.limit_cents ?? null, allocations });
+  const monthsWithSpending = db.prepare(`
+    SELECT DISTINCT substr(purchase_date, 1, 7) AS month
+    FROM receipts
+    WHERE user_id = ? AND purchase_date <= ?
+    ORDER BY month
+  `).all(user.id, currentMonth + '-31').map(row => row.month);
+  return json(res, 200, {
+    month, totalCents, receiptCount, groups, monthsWithSpending,
+    budgetCents: budget?.limit_cents ?? null, allocations,
+  });
 }
