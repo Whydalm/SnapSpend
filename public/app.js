@@ -37,14 +37,19 @@ const workspaceScreens = new Map([...document.querySelectorAll('#workspace [data
 let signedIn = false;
 
 function renderWorkspaceScreen(focus = false) {
-  const route = workspaceScreens.has(location.hash) ? location.hash : '#overview';
+  const showCategories = location.hash === '#categories';
+  const route = showCategories ? '#receipts' : (workspaceScreens.has(location.hash) ? location.hash : '#overview');
   for (const [hash, screen] of workspaceScreens) screen.hidden = hash !== route;
   for (const link of workspaceLinks) {
     if (link.hash === route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  if (categoryDialog.open) categoryDialog.close();
   window.scrollTo(0, 0);
   if (focus) workspaceScreens.get(route).querySelector('h1').focus({ preventScroll: true });
+  if (!showCategories) return;
+  history.replaceState(null, '', '#receipts');
+  openCategoryDialog();
 }
 
 function renderAccount(user, focus = false) {
@@ -68,7 +73,15 @@ const accountForms = new Map([
   ['register', document.querySelector('#register-form')],
 ]);
 const accountButtons = Array.from(accountForms.values(), form => form.querySelector('button'));
+const signUpForm = accountForms.get('register');
+const passwordConfirmation = signUpForm.elements.passwordConfirmation;
 let signingIn = false;
+
+signUpForm.addEventListener('input', () => {
+  const matches = !passwordConfirmation.value || passwordConfirmation.value === signUpForm.elements.password.value;
+  passwordConfirmation.setCustomValidity(matches ? '' : 'Passwords must match.');
+});
+signUpForm.addEventListener('reset', () => passwordConfirmation.setCustomValidity(''));
 
 function renderAuthMode(focus = false) {
   const signUp = location.hash === '#sign-up';
@@ -115,7 +128,7 @@ for (const [action, form] of accountForms) {
       const data = Object.fromEntries(new FormData(form));
       const { user } = await api('/auth/' + action, { method: 'POST', data });
       for (const accountForm of accountForms.values()) accountForm.reset();
-      enterWorkspace(user, true);
+      enterWorkspace(user, true, action === 'register');
     } catch (error) {
       showStatus(error.message, true);
     } finally {
@@ -141,6 +154,8 @@ logout.addEventListener('click', async () => {
   }
 });
 
+const categoryDialog = document.querySelector('#categories');
+const categoryStatus = document.querySelector('#category-status');
 const categoryForm = document.querySelector('#category-form');
 const categoryTitle = document.querySelector('#category-form-title');
 const categoryList = document.querySelector('#category-list');
@@ -148,6 +163,26 @@ const categorySave = document.querySelector('#category-save');
 const categoryCancel = document.querySelector('#category-cancel');
 let workspaceVersion = 0;
 let categoryId = null;
+
+function showCategoryStatus(message = '', error = false) {
+  categoryStatus.textContent = message;
+  categoryStatus.hidden = !message;
+  categoryStatus.classList.toggle('error', error);
+}
+
+function openCategoryDialog() {
+  if (!categoryDialog.open) categoryDialog.showModal();
+}
+
+for (const button of document.querySelectorAll('[data-open-categories]')) {
+  button.addEventListener('click', openCategoryDialog);
+}
+document.querySelector('#category-close').addEventListener('click', () => categoryDialog.close());
+categoryDialog.addEventListener('close', () => {
+  if (categoryDialog.open) return;
+  resetCategoryForm();
+  showCategoryStatus();
+});
 
 function resetCategoryForm() {
   categoryId = null;
@@ -159,6 +194,7 @@ function resetCategoryForm() {
 
 function editCategory(category) {
   if (categorySave.disabled) return;
+  showCategoryStatus();
   categoryId = category.id;
   categoryForm.elements.name.value = category.name;
   categoryForm.elements.color.value = category.color;
@@ -173,6 +209,8 @@ async function refreshCategories(version) {
   if (version !== workspaceVersion) return;
   fillCategoryOptions(receiptForm.elements.categoryId, 'Category (optional)', categories);
   fillCategoryOptions(receiptFilters.elements.category, 'All categories', categories);
+  budgetCategories = categories;
+  renderBudgetCategories(budgetPlanner.open || budgetSetup.open);
   categoryList.replaceChildren(...categories.map(category => {
     const row = element('li', null, 'row');
     const name = element('span', category.name, 'category-name');
@@ -190,6 +228,7 @@ async function refreshCategories(version) {
 
 function clearWorkspace() {
   workspaceVersion++;
+  if (categoryDialog.open) categoryDialog.close();
   resetCategoryForm();
   categorySave.disabled = false;
   categoryCancel.disabled = false;
@@ -205,13 +244,16 @@ function handleWorkspaceError(error, version) {
   showStatus(error.message, true);
 }
 
-function enterWorkspace(user, focus = false) {
+function enterWorkspace(user, focus = false, setupBudget = false) {
   const version = ++workspaceVersion;
   resetReceiptWorkspace();
   resetSummary();
   renderAccount(user, focus);
   categorySave.disabled = true;
   refreshCategories(version)
+    .then(() => {
+      if (setupBudget && version === workspaceVersion) openBudgetSetup();
+    })
     .catch(error => handleWorkspaceError(error, version))
     .finally(() => {
       if (version === workspaceVersion) categorySave.disabled = false;
@@ -229,16 +271,18 @@ categoryForm.addEventListener('submit', async event => {
   const version = workspaceVersion;
   const id = categoryId;
   const data = Object.fromEntries(new FormData(categoryForm));
-  showStatus();
+  showCategoryStatus();
   try {
     await api(id ? '/categories/' + id : '/categories', { method: id ? 'PUT' : 'POST', data });
     if (version !== workspaceVersion) return;
     resetCategoryForm();
     await refreshCategories(version);
     await Promise.all([refreshReceipts(version), refreshSummary(version)]);
-    if (version === workspaceVersion) showStatus(id ? 'Category updated.' : 'Category added.');
+    if (version === workspaceVersion && categoryDialog.open) showCategoryStatus(id ? 'Category updated.' : 'Category added.');
   } catch (error) {
-    handleWorkspaceError(error, version);
+    if (version !== workspaceVersion) return;
+    if (error.status === 401 || !categoryDialog.open) handleWorkspaceError(error, version);
+    else showCategoryStatus(error.message, true);
   } finally {
     if (version === workspaceVersion) {
       categorySave.disabled = false;
@@ -649,22 +693,288 @@ photoScanReview.addEventListener('click', async () => {
 const overview = document.querySelector('#overview-screen');
 const reportMonthInput = document.querySelector('#report-month');
 const summaryView = document.querySelector('#summary');
+const overviewDetails = document.querySelector('#overview-details');
+const spendingChart = document.querySelector('#spending-chart');
+const budgetPanel = document.querySelector('#budget-panel');
+const budgetEmpty = document.querySelector('#budget-empty');
+const budgetProgress = document.querySelector('#budget-progress');
+const budgetSpent = document.querySelector('#budget-spent');
+const budgetMeter = document.querySelector('#budget-meter');
+const budgetBalance = document.querySelector('#budget-balance');
+const budgetSettings = document.querySelector('#budget-settings');
+const budgetToggle = document.querySelector('#budget-toggle');
+const budgetForm = document.querySelector('#budget-form');
+const budgetFields = budgetForm.querySelector('fieldset');
+const budgetLimit = budgetForm.elements.limit;
+const budgetRemove = document.querySelector('#budget-remove');
+const budgetCalculator = document.querySelector('#budget-calculator');
+const budgetCalculatorForm = document.querySelector('#budget-calculator-form');
+const budgetPlanner = document.querySelector('#budget-planner');
+const budgetPlanToggle = document.querySelector('#budget-plan-toggle');
+const budgetPlanForm = document.querySelector('#budget-plan-form');
+const budgetPlanFields = budgetPlanForm.querySelector('fieldset');
+const budgetPlanCategories = document.querySelector('#budget-plan-categories');
+const budgetPlanTotal = document.querySelector('#budget-plan-total');
+const budgetIncomeLabel = document.querySelector('#budget-income-label');
+const budgetPlanIncomeBalance = document.querySelector('#budget-plan-income-balance');
+const budgetAllocationList = document.querySelector('#budget-allocation-list');
+const budgetError = document.querySelector('#budget-error');
+const budgetSetup = document.querySelector('#budget-setup');
+const budgetSetupFields = document.querySelector('#budget-setup-fields');
+const budgetSetupSkip = document.querySelector('#budget-setup-skip');
+const budgetCategoryLink = document.querySelector('#budget-category-link');
 const percent = new Intl.NumberFormat('en-CA', { style: 'percent', maximumFractionDigits: 1 });
 let reportMonth;
 let summaryLoad = 0;
 let monthSwipe = null;
+let budgetCents = null;
+let monthTotalCents = 0;
+let budgetCategories = [];
+let budgetAllocations = [];
+let spendingGroups = [];
 
 function currentReportMonth() {
   return localDate().slice(0, 7);
 }
 
 function resetSummary() {
+  closeBudgetSetup(false);
   reportMonth = currentReportMonth();
   reportMonthInput.max = reportMonth;
   reportMonthInput.value = reportMonth;
   monthSwipe = null;
   summaryView.replaceChildren();
+  spendingChart.replaceChildren();
+  overviewDetails.hidden = true;
+  budgetCents = null;
+  monthTotalCents = 0;
+  budgetCategories = [];
+  budgetAllocations = [];
+  spendingGroups = [];
+  budgetFields.disabled = false;
+  budgetPlanFields.disabled = false;
+  budgetSetupSkip.disabled = false;
+  budgetSettings.open = false;
+  budgetPlanner.open = false;
+  resetBudgetForms();
+  resetBudgetPlan();
+  renderBudget();
 }
+
+function renderBudget() {
+  const hasBudget = budgetCents !== null;
+  budgetEmpty.hidden = hasBudget;
+  budgetProgress.hidden = !hasBudget;
+  budgetRemove.hidden = !hasBudget;
+  budgetToggle.textContent = hasBudget ? 'Edit budget' : 'Set budget';
+  budgetPlanToggle.textContent = budgetAllocations.length ? 'Edit category plan' : 'Plan by category';
+  const spentByCategory = new Map(spendingGroups.map(group => [group.categoryId, group.totalCents]));
+  budgetAllocationList.hidden = !budgetAllocations.length;
+  budgetAllocationList.replaceChildren(...budgetAllocations.map(({ categoryId, name, limitCents }) => {
+    const spent = spentByCategory.get(categoryId) ?? 0;
+    const row = element('li', null, 'row');
+    const amounts = money.format(spent / 100) + ' of ' + money.format(limitCents / 100) + ' spent';
+    row.append(element('span', name), element('span', amounts, spent > limitCents ? 'amount budget-over' : 'amount muted'));
+    return row;
+  }));
+  if (!hasBudget) {
+    budgetSpent.textContent = budgetBalance.textContent = '';
+    budgetMeter.value = 0;
+    budgetMeter.removeAttribute('aria-valuetext');
+    return;
+  }
+
+  const share = monthTotalCents / budgetCents;
+  const remaining = budgetCents - monthTotalCents;
+  const balance = money.format(Math.abs(remaining) / 100);
+  budgetProgress.dataset.state = share > 1 ? 'over' : share > .75 ? 'near' : 'within';
+  budgetSpent.textContent = money.format(monthTotalCents / 100) + ' of ' + money.format(budgetCents / 100) + ' spent';
+  budgetMeter.value = Math.min(100, share * 100);
+  budgetMeter.setAttribute('aria-valuetext', percent.format(share) + ' of budget spent');
+  budgetBalance.textContent = remaining < 0 ? balance + ' over budget' : balance + ' left this month';
+}
+
+function showBudgetError(message = '') {
+  budgetError.textContent = message;
+  budgetError.hidden = !message;
+}
+
+function resetBudgetForms() {
+  budgetLimit.value = budgetCents === null ? '' : (budgetCents / 100).toFixed(2);
+  budgetCalculatorForm.reset();
+  budgetCalculator.open = false;
+  showBudgetError();
+}
+
+function parseBudgetCents(value) {
+  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
+}
+
+function readBudgetPlan() {
+  const allocations = [];
+  for (const input of budgetPlanCategories.querySelectorAll('input')) {
+    const limitCents = parseBudgetCents(input.value);
+    if (limitCents === null && input.value.trim()) return null;
+    if (limitCents) allocations.push({ categoryId: Number(input.name), limitCents });
+  }
+  return allocations;
+}
+
+function renderBudgetPlanTotal() {
+  const allocations = readBudgetPlan();
+  const total = allocations?.reduce((sum, item) => sum + item.limitCents, 0);
+  budgetPlanTotal.textContent = total === undefined ? 'Check the amounts in your plan.'
+    : 'Planned monthly total: ' + money.format(total / 100);
+  const income = parseBudgetCents(budgetPlanForm.elements.planIncome.value);
+  budgetPlanIncomeBalance.textContent = '';
+  if (income === null || !total) return;
+  const difference = income - total;
+  budgetPlanIncomeBalance.toggleAttribute('data-over', difference < 0);
+  budgetPlanIncomeBalance.textContent = money.format(Math.abs(difference) / 100) +
+    (difference < 0 ? ' above your income' : ' left after planned spending');
+}
+
+function renderBudgetCategories(keepDraft = false) {
+  const draft = keepDraft ? new FormData(budgetPlanForm) : new FormData();
+  const saved = new Map(budgetAllocations.map(item => [item.categoryId, item.limitCents]));
+  budgetPlanCategories.replaceChildren(...budgetCategories.map(({ id, name }) => {
+    const label = element('label', name);
+    const input = element('input');
+    input.name = String(id);
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    input.placeholder = '0.00';
+    input.value = draft.get(input.name) ?? (saved.has(id) ? (saved.get(id) / 100).toFixed(2) : '');
+    label.append(input);
+    return label;
+  }));
+  renderBudgetPlanTotal();
+}
+
+function resetBudgetPlan() {
+  budgetPlanForm.reset();
+  budgetIncomeLabel.textContent = 'Monthly take-home income (optional, CAD)';
+  renderBudgetCategories();
+}
+
+function openBudgetSetup() {
+  resetBudgetPlan();
+  budgetCategoryLink.hidden = true;
+  budgetSetupFields.append(budgetPlanForm, budgetError);
+  budgetSetup.showModal();
+}
+
+function closeBudgetSetup(restoreFocus = true) {
+  if (!budgetSetup.open) return;
+  budgetSetup.close();
+  budgetPlanner.append(budgetPlanForm);
+  budgetPanel.append(budgetError);
+  budgetCategoryLink.hidden = false;
+  resetBudgetPlan();
+  showBudgetError();
+  if (restoreFocus) renderWorkspaceScreen(true);
+}
+
+budgetSetupSkip.addEventListener('click', () => closeBudgetSetup());
+budgetSetup.addEventListener('cancel', event => {
+  event.preventDefault();
+  if (!budgetSetupSkip.disabled) closeBudgetSetup();
+});
+
+budgetPlanner.addEventListener('toggle', () => {
+  if (!budgetPlanner.open) {
+    resetBudgetPlan();
+    showBudgetError();
+  }
+});
+budgetPlanForm.elements.work.addEventListener('change', event => {
+  budgetIncomeLabel.textContent = event.target.value === 'no'
+    ? 'Monthly income from other sources (optional, CAD)' : 'Monthly take-home income (optional, CAD)';
+});
+budgetPlanForm.addEventListener('input', renderBudgetPlanTotal);
+budgetPlanForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const income = budgetPlanForm.elements.planIncome.value.trim();
+  if (income && parseBudgetCents(income) === null) {
+    showBudgetError('Enter a valid monthly income or leave it blank.');
+    return;
+  }
+  const allocations = readBudgetPlan();
+  const total = allocations?.reduce((sum, item) => sum + item.limitCents, 0);
+  if (!total || total > 999999999) {
+    showBudgetError('Enter valid amounts and a positive planned total under $10,000,000.');
+    return;
+  }
+  void saveBudget('PUT', { budgetCents: total, allocations }, budgetPlanner);
+});
+
+budgetSettings.addEventListener('toggle', () => {
+  if (!budgetSettings.open) resetBudgetForms();
+});
+
+budgetCalculatorForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (budgetFields.disabled) return;
+  const income = parseBudgetCents(budgetCalculatorForm.elements.income.value);
+  const savings = parseBudgetCents(budgetCalculatorForm.elements.savings.value);
+  if (income === null || savings === null || savings >= income) {
+    showBudgetError('Enter a valid income and a smaller amount to keep. Enter 0 if you have no savings goal.');
+    return;
+  }
+  budgetLimit.value = ((income - savings) / 100).toFixed(2);
+  budgetCalculatorForm.reset();
+  budgetCalculator.open = false;
+  showBudgetError();
+  budgetLimit.focus();
+});
+
+async function saveBudget(method, data, editor = budgetSettings) {
+  if (budgetFields.disabled) return;
+  const version = workspaceVersion;
+  budgetFields.disabled = true;
+  budgetPlanFields.disabled = true;
+  budgetSetupSkip.disabled = true;
+  showBudgetError();
+  try {
+    const result = await api('/budget', { method, data });
+    if (version !== workspaceVersion) return;
+    budgetCents = result.budgetCents;
+    budgetAllocations = result.allocations ?? [];
+    renderBudget();
+    resetBudgetForms();
+    resetBudgetPlan();
+    budgetSettings.open = false;
+    budgetPlanner.open = false;
+    if (budgetSetup.open) closeBudgetSetup();
+    else if (!overview.hidden) editor.querySelector('summary').focus();
+    refreshSummary(version).catch(error => handleWorkspaceError(error, version));
+  } catch (error) {
+    if (version !== workspaceVersion) return;
+    if (error.status === 401) handleWorkspaceError(error, version);
+    else {
+      if (!budgetSetup.open) editor.open = true;
+      showBudgetError(error.message);
+    }
+  } finally {
+    if (version === workspaceVersion) {
+      budgetFields.disabled = false;
+      budgetPlanFields.disabled = false;
+      budgetSetupSkip.disabled = false;
+    }
+  }
+}
+
+budgetForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const cents = parseBudgetCents(budgetLimit.value);
+  if (!cents) {
+    showBudgetError('Enter a positive monthly limit with up to two decimal places.');
+    return;
+  }
+  void saveBudget('PUT', { budgetCents: cents });
+});
+budgetRemove.addEventListener('click', () => void saveBudget('DELETE'));
 
 function categoryChart(groups, totalCents) {
   const chart = element('div', null, 'panel');
@@ -732,19 +1042,27 @@ async function refreshSummary(version) {
   if (version !== workspaceVersion || load !== summaryLoad) return;
 
   const { totalCents, receiptCount, groups } = result;
-  const stats = element('div', null, 'grid');
+  budgetCents = result.budgetCents ?? null;
+  budgetAllocations = result.allocations ?? [];
+  spendingGroups = groups;
+  monthTotalCents = totalCents;
   const figures = [
     ['Total spent', money.format(totalCents / 100)],
     ['Receipts', receiptCount],
     ['Top category', groups[0]?.name ?? '—'],
   ];
-  for (const [label, value] of figures) {
+  const cards = figures.map(([label, value]) => {
     const card = element('div', null, 'panel');
     card.append(element('div', label, 'muted'), element('p', value, 'stat amount'));
-    stats.append(card);
-  }
+    return card;
+  });
 
-  summaryView.replaceChildren(stats, categoryChart(groups, totalCents));
+  summaryView.replaceChildren(...cards);
+  spendingChart.replaceChildren(categoryChart(groups, totalCents));
+  renderBudget();
+  if (!budgetSettings.open) resetBudgetForms();
+  if (!budgetPlanner.open && !budgetSetup.open) renderBudgetCategories();
+  overviewDetails.hidden = false;
 }
 
 function selectReportMonth(month) {
@@ -769,7 +1087,7 @@ reportMonthInput.addEventListener('change', () => selectReportMonth(reportMonthI
 
 overview.addEventListener('pointerdown', event => {
   if (event.pointerType !== 'touch') return;
-  monthSwipe = event.isPrimary && !event.target.closest('label')
+  monthSwipe = event.isPrimary && !budgetPanel.contains(event.target) && !event.target.closest('label')
     ? { id: event.pointerId, x: event.clientX, y: event.clientY }
     : null;
 });

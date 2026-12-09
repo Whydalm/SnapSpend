@@ -6,6 +6,7 @@ import { authRoute } from './auth.mjs';
 import { categoriesRoute } from './categories.mjs';
 import { receiptsRoute } from './receipts.mjs';
 import { summaryRoute } from './reports.mjs';
+import { budgetRoute } from './budgets.mjs';
 import { HttpError, json } from './http.mjs';
 import { openStore } from './store.mjs';
 import { createRecognizer } from './ocr.mjs';
@@ -44,6 +45,7 @@ export function createApp({
         return await receiptsRoute(db, req, res, url);
       }
       if (pathname === '/api/reports/summary') return summaryRoute(db, req, res, url);
+      if (pathname === '/api/budget') return await budgetRoute(db, req, res);
       if (pathname.startsWith('/api/')) throw new HttpError(404, 'API endpoint not found.');
 
       const asset = req.method === 'GET' && assets.get(pathname);

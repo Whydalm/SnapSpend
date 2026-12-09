@@ -58,6 +58,19 @@ export function openStore(filename) {
       UNIQUE(user_id, id)
     ) STRICT;
 
+    CREATE TABLE IF NOT EXISTS budgets (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      limit_cents INTEGER NOT NULL CHECK (limit_cents BETWEEN 1 AND 999999999)
+    ) STRICT;
+
+    CREATE TABLE IF NOT EXISTS budget_allocations (
+      user_id INTEGER NOT NULL REFERENCES budgets(user_id) ON DELETE CASCADE,
+      category_id INTEGER NOT NULL,
+      limit_cents INTEGER NOT NULL CHECK (limit_cents BETWEEN 1 AND 999999999),
+      PRIMARY KEY (user_id, category_id),
+      FOREIGN KEY (user_id, category_id) REFERENCES categories(user_id, id) ON DELETE CASCADE
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS receipts (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

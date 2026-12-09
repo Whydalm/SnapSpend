@@ -25,6 +25,10 @@ The test starts an HTTP server on a free local port and uses an in-memory databa
 
 The prototype includes registration, sign-in and sign-out, default and custom categories, manual receipt entry, a filterable receipt history, and a monthly dashboard. It uses browser JavaScript, Node.js HTTP, SQLite, and server-side cookie sessions. The October 1 design proposed React, Express, PostgreSQL, JWTs, and Azure.
 
+Under **Overview**, use **Plan by category** to set spending amounts in CAD for the categories you choose. Their sum becomes the recurring monthly limit. The optional work and income questions help compare the plan with your income in the browser. Only spending limits are saved. The budget card compares overall and category limits with receipts for the selected month. Use **Set budget** to enter an overall limit directly or calculate one from income and a savings target.
+
+After signing up, you can set your first category plan or skip to Overview and set it up later.
+
 Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you remove it. After removal, the upload form is available again. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 
 Choose **View photo**, then **Read text** to recognize English text from an attached receipt. Tesseract.js and its English model are installed with the dependencies, so scanning runs locally without downloading models or sending photos to an OCR service.

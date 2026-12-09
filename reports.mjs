@@ -1,5 +1,6 @@
 import { requireUser } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
+import { readBudgetAllocations } from './budgets.mjs';
 
 export function summaryRoute(db, req, res, url) {
   if (req.method !== 'GET') throw new HttpError(404, 'Report endpoint not found.');
@@ -23,5 +24,7 @@ export function summaryRoute(db, req, res, url) {
   `).all(user.id, month + '-01', month + '-31');
   const totalCents = groups.reduce((sum, group) => sum + group.totalCents, 0);
   const receiptCount = groups.reduce((sum, group) => sum + group.receiptCount, 0);
-  return json(res, 200, { month, totalCents, receiptCount, groups });
+  const budget = db.prepare('SELECT limit_cents FROM budgets WHERE user_id = ?').get(user.id);
+  const allocations = budget ? readBudgetAllocations(db, user.id) : [];
+  return json(res, 200, { month, totalCents, receiptCount, groups, budgetCents: budget?.limit_cents ?? null, allocations });
 }

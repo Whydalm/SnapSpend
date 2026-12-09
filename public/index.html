@@ -18,7 +18,6 @@
       <nav id="navigation" aria-label="Main navigation" hidden>
         <a href="#overview">Overview</a>
         <a href="#receipts">Receipts</a>
-        <a href="#categories">Categories</a>
       </nav>
       <button id="logout" class="secondary" hidden>Sign out</button>
     </div>
@@ -38,10 +37,20 @@
       <form id="register-form" class="fields" aria-label="Sign up" hidden>
         <input name="name" placeholder="Name" aria-label="Name" autocomplete="name" maxlength="80" required>
         <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" maxlength="254" required>
-        <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <div class="auth-password">
+          <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}]).{8,16}" aria-describedby="password-requirements" required>
+          <p id="password-requirements" class="muted">Use 8–16 characters, including an uppercase letter and a special character like %.</p>
+        </div>
+        <input name="passwordConfirmation" type="password" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password" minlength="8" maxlength="16" required>
         <button>Sign up</button>
       </form>
     </section>
+    <dialog id="budget-setup" class="panel budget-setup-dialog" aria-labelledby="budget-setup-title" aria-describedby="budget-setup-intro">
+      <h2 id="budget-setup-title" tabindex="-1" autofocus>Set up your monthly budget</h2>
+      <p id="budget-setup-intro" class="muted">This step is optional. You can set a budget later in Overview.</p>
+      <div id="budget-setup-fields"></div>
+      <div class="actions"><button id="budget-setup-skip" class="secondary" type="button">Skip for now</button></div>
+    </dialog>
     <div id="workspace" hidden>
       <section id="overview-screen" data-screen="overview" aria-labelledby="overview-title">
         <div class="row overview-head">
@@ -49,11 +58,75 @@
           <label>Month <input id="report-month" type="month" min="1000-01" required aria-describedby="month-swipe-hint"></label>
         </div>
         <p id="month-swipe-hint" class="muted month-swipe-hint">Swipe left or right to change the month.</p>
-        <div id="summary" class="stack" aria-live="polite"></div>
+        <div id="summary" class="grid" aria-live="polite"></div>
+        <div id="overview-details" class="overview-details" hidden>
+          <div id="spending-chart" aria-live="polite"></div>
+          <section id="budget-panel" class="panel stack" aria-labelledby="budget-title">
+            <h3 id="budget-title">Monthly budget</h3>
+            <div id="budget-status" aria-live="polite">
+              <p id="budget-empty" class="muted">Set a monthly limit to see how much you have left to spend.</p>
+              <div id="budget-progress" hidden>
+                <p id="budget-spent" class="amount"></p>
+                <progress id="budget-meter" aria-label="Share of monthly budget spent" max="100" value="0"></progress>
+                <p id="budget-balance" class="amount"></p>
+              </div>
+              <ul id="budget-allocation-list" class="record-list" hidden></ul>
+            </div>
+            <details id="budget-planner">
+              <summary id="budget-plan-toggle">Plan by category</summary>
+              <form id="budget-plan-form">
+                <fieldset class="fields">
+                  <div class="grid">
+                    <label>Are you currently working?
+                      <select name="work">
+                        <option value="">Select an answer (optional)</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
+                    </label>
+                    <label><span id="budget-income-label">Monthly take-home income (optional, CAD)</span>
+                      <input name="planIncome" inputmode="decimal" autocomplete="off">
+                    </label>
+                  </div>
+                  <h4>Planned spending by category</h4>
+                  <p class="muted">Fill in the categories you want to budget for. Their total becomes your monthly limit. <span id="budget-category-link"><button type="button" data-open-categories aria-haspopup="dialog">Manage categories</button> to add more.</span></p>
+                  <div id="budget-plan-categories" class="grid"></div>
+                  <p id="budget-plan-total" class="amount" role="status"></p>
+                  <p id="budget-plan-income-balance" class="amount"></p>
+                  <div><button>Save category plan</button></div>
+                </fieldset>
+              </form>
+            </details>
+            <details id="budget-settings">
+              <summary id="budget-toggle">Set budget</summary>
+              <form id="budget-form">
+                <fieldset class="fields">
+                  <label>Monthly limit (CAD) <input name="limit" inputmode="decimal" autocomplete="off" required></label>
+                  <div class="actions">
+                    <button>Save budget</button>
+                    <button id="budget-remove" class="secondary" type="button" hidden>Remove budget</button>
+                  </div>
+                </fieldset>
+              </form>
+              <details id="budget-calculator">
+                <summary>Calculate from income</summary>
+                <form id="budget-calculator-form" class="fields">
+                  <label>Monthly income (CAD) <input name="income" inputmode="decimal" autocomplete="off" required></label>
+                  <label>Amount you want to keep (CAD) <input name="savings" inputmode="decimal" autocomplete="off" placeholder="0" required></label>
+                  <div><button class="secondary">Use calculated limit</button></div>
+                </form>
+              </details>
+            </details>
+            <p id="budget-error" class="notice error" role="status" hidden></p>
+          </section>
+        </div>
       </section>
       <section id="receipts-screen" data-screen="receipts" aria-labelledby="receipts-title" hidden>
-        <h1 id="receipts-title" tabindex="-1">Receipts</h1>
-        <div class="grid receipt-grid">
+        <div class="row receipts-head">
+          <h1 id="receipts-title" tabindex="-1">Receipts</h1>
+          <button class="secondary" type="button" data-open-categories aria-haspopup="dialog">Manage categories</button>
+        </div>
+        <div class="stack">
           <form id="receipt-form" class="panel fields" aria-labelledby="receipt-form-title">
             <h3 id="receipt-form-title">Add a receipt</h3>
             <p id="receipt-review-note" class="notice" hidden>Check the suggested details before saving. Fields without a suggestion keep their saved values.</p>
@@ -121,8 +194,12 @@
           </section>
         </dialog>
       </section>
-      <section id="categories-screen" data-screen="categories" aria-labelledby="categories-title" hidden>
-        <h1 id="categories-title" tabindex="-1">Categories</h1>
+      <dialog id="categories" class="panel category-dialog" aria-labelledby="categories-title">
+        <div class="row category-dialog-head">
+          <h2 id="categories-title">Categories</h2>
+          <button id="category-close" class="secondary" type="button" autofocus>Close</button>
+        </div>
+        <p id="category-status" class="notice" role="status" hidden></p>
         <div class="grid category-grid">
           <form id="category-form" class="panel fields" aria-labelledby="category-form-title">
             <h3 id="category-form-title">Add a category</h3>
@@ -138,7 +215,7 @@
             <ul id="category-list" class="record-list"></ul>
           </div>
         </div>
-      </section>
+      </dialog>
     </div>
   </main>
 </body>

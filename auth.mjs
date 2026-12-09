@@ -45,14 +45,14 @@ export function requireUser(db, req) {
   return user;
 }
 
-function credentials(data) {
+function credentials(data, maxPasswordLength = 128) {
   const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const password = data.password;
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new HttpError(400, 'Enter a valid email address.');
   }
-  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
-    throw new HttpError(400, 'Password must contain 8 to 128 characters.');
+  if (typeof password !== 'string' || password.length < 8 || password.length > maxPasswordLength) {
+    throw new HttpError(400, 'Password must contain 8 to ' + maxPasswordLength + ' characters.');
   }
   return { email, password };
 }
@@ -70,7 +70,13 @@ export async function authRoute(db, req, res, pathname) {
   if (req.method === 'POST' && pathname === '/api/auth/register') {
     const data = await readJson(req);
     const name = cleanText(data.name, 80, 'Name');
-    const { email, password } = credentials(data);
+    const { email, password } = credentials(data, 16);
+    if (!/\p{Lu}/u.test(password) || !/[\p{P}\p{S}]/u.test(password)) {
+      throw new HttpError(400, 'Use 8 to 16 characters with an uppercase letter and a special character.');
+    }
+    if (data.passwordConfirmation !== password) {
+      throw new HttpError(400, 'Passwords must match.');
+    }
     const salt = randomBytes(16).toString('hex');
     const hash = await deriveKey(password, salt, 64);
     const user = transaction(db, () => {

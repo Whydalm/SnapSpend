@@ -54,7 +54,7 @@ test('scanning checks ownership, session, and the current photo without changing
   async function register(name) {
     return (await request('/auth/register', {
       method: 'POST', status: 201,
-      body: { name, email: name + '@example.test', password: 'test-password' },
+      body: { name, email: name + '@example.test', password: 'Test%password', passwordConfirmation: 'Test%password' },
     })).cookie;
   }
 

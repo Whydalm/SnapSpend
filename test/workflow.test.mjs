@@ -27,11 +27,27 @@ test('receipts and attachments stay private and signing out revokes access', asy
   async function register(name) {
     const result = await request('/auth/register', {
       method: 'POST',
-      body: { name, email: name + '@example.test', password: 'example-password' },
+      body: { name, email: name + '@example.test', password: 'Example%password', passwordConfirmation: 'Example%password' },
       status: 201,
     });
     assert.ok(result.cookie);
     return result.cookie;
+  }
+
+  for (const [password, passwordConfirmation, error] of [
+    ['Too%LongPassword1', 'Too%LongPassword1', 'Password must contain 8 to 16 characters.'],
+    ['lowercase%', 'lowercase%', 'Use 8 to 16 characters with an uppercase letter and a special character.'],
+    ['NoSpecial', 'NoSpecial', 'Use 8 to 16 characters with an uppercase letter and a special character.'],
+    ['Example%password', 'Example%passworD', 'Passwords must match.'],
+    ['Example%password', undefined, 'Passwords must match.'],
+  ]) {
+    const attempt = await request('/auth/register', {
+      method: 'POST',
+      body: { name: 'Invalid', email: 'owner@example.test', password, passwordConfirmation },
+      status: 400,
+    });
+    assert.equal(attempt.body.error, error);
+    assert.equal(attempt.cookie, undefined);
   }
 
   const owner = await register('owner');
@@ -115,6 +131,33 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.equal(updated.totalCents, 2206);
   assert.equal(updated.receiptCount, 1);
   assert.equal(updated.groups[0].categoryId, food.id);
+  assert.equal(updated.budgetCents, null);
+
+  const setBudget = { method: 'PUT', body: { budgetCents: 2500 } };
+  await request('/budget', { ...setBudget, status: 401 });
+  await request('/budget', { ...setBudget, cookie: owner, body: { budgetCents: 12.5 }, status: 400 });
+  assert.equal((await request('/budget', { ...setBudget, cookie: owner })).body.budgetCents, 2500);
+  assert.equal((await request(november, { cookie: owner })).body.budgetCents, 2500);
+  assert.equal((await request(december, { cookie: owner })).body.budgetCents, 2500);
+  assert.equal((await request(november, { cookie: guest })).body.budgetCents, null);
+  await request('/budget', { ...setBudget, cookie: owner, body: { budgetCents: 3000 } });
+  assert.equal((await request(november, { cookie: owner })).body.budgetCents, 3000);
+  const allocations = [{ categoryId: food.id, limitCents: 2400 }];
+  await request('/budget', { ...setBudget, cookie: owner, body: { budgetCents: 3000, allocations } });
+  const savedPlan = (await request(november, { cookie: owner })).body;
+  assert.deepEqual(savedPlan.allocations, [{ ...allocations[0], name: 'Food' }]);
+  assert.deepEqual((await request(november, { cookie: guest })).body.allocations, []);
+  await request('/budget', { ...setBudget, cookie: guest, body: { budgetCents: 3000, allocations }, status: 400 });
+  await request('/budget', {
+    ...setBudget, cookie: owner, body: { budgetCents: 2300, allocations: [...allocations] }, status: 400,
+  });
+  await request('/budget', { ...setBudget, cookie: owner });
+  assert.deepEqual((await request(november, { cookie: owner })).body.allocations, savedPlan.allocations);
+  await request('/budget', { method: 'DELETE', cookie: owner });
+  const removedBudget = (await request(november, { cookie: owner })).body;
+  assert.equal(removedBudget.budgetCents, null);
+  assert.deepEqual(removedBudget.allocations, []);
+
   assert.equal((await request(december, { cookie: owner })).body.totalCents, 0);
   await request(detail, { method: 'DELETE', cookie: owner });
   await request(imagePath, { cookie: owner, status: 404 });
