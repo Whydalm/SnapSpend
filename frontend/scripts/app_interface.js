@@ -433,10 +433,15 @@ const receiptDeleteDetails = document.querySelector('#receipt-delete-details');
 const receiptReviewNote = document.querySelector('#receipt-review-note');
 const receiptReviewSource = document.querySelector('#receipt-review-source');
 const receiptReviewText = document.querySelector('#receipt-review-text');
+const receiptItemFields = document.querySelector('#receipt-item-fields');
+const receiptItemTemplate = document.querySelector('#receipt-item-template');
+const receiptItemAdd = document.querySelector('#receipt-item-add');
+const receiptItemsSubtotal = document.querySelector('#receipt-items-subtotal');
 const money = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' });
 let receiptId = null;
 let receiptQuery = new URLSearchParams();
 let receiptLoad = 0;
+let receiptEditLoad = 0;
 let pendingDeletion = null;
 
 function localDate() {
@@ -457,9 +462,65 @@ function fillCategoryOptions(select, placeholder, categories) {
   select.value = options.some(option => option.value === selected) ? selected : '';
 }
 
+function parseCadCents(value) {
+  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
+}
+
+function readReceiptItems() {
+  return [...receiptItemFields.children].map(row => ({
+    name: row.querySelector('[data-item-name]').value,
+    quantity: Number(row.querySelector('[data-item-quantity]').value),
+    unitPrice: row.querySelector('[data-item-price]').value,
+  }));
+}
+
+function updateItemsSubtotal() {
+  const items = readReceiptItems();
+  receiptItemAdd.disabled = items.length >= 50;
+  let subtotal = 0;
+  for (const { quantity, unitPrice } of items) {
+    const cents = parseCadCents(unitPrice);
+    if (cents === null || !Number.isInteger(quantity) || quantity < 1 || quantity > 9999) {
+      receiptItemsSubtotal.hidden = true;
+      return;
+    }
+    subtotal += quantity * cents;
+  }
+  receiptItemsSubtotal.hidden = items.length === 0;
+  receiptItemsSubtotal.textContent = 'Items subtotal: ' + money.format(subtotal / 100);
+}
+
+function appendReceiptItem(item) {
+  const row = receiptItemTemplate.content.firstElementChild.cloneNode(true);
+  const name = row.querySelector('[data-item-name]');
+  name.value = item?.name ?? '';
+  row.querySelector('[data-item-quantity]').value = item?.quantity ?? 1;
+  row.querySelector('[data-item-price]').value = item ? (item.unitPriceCents / 100).toFixed(2) : '';
+  row.querySelector('button').addEventListener('click', () => {
+    if (receiptSave.disabled) return;
+    const next = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    updateItemsSubtotal();
+    (next?.querySelector('[data-item-name]') ?? receiptItemAdd).focus();
+  });
+  receiptItemFields.append(row);
+  return name;
+}
+
+receiptItemAdd.addEventListener('click', () => {
+  if (receiptSave.disabled || receiptItemAdd.disabled) return;
+  appendReceiptItem().focus();
+  updateItemsSubtotal();
+});
+receiptItemFields.addEventListener('input', updateItemsSubtotal);
+
 function resetReceiptForm() {
+  receiptEditLoad++;
   receiptId = null;
   receiptForm.reset();
+  receiptItemFields.replaceChildren();
+  updateItemsSubtotal();
   showReceiptReview();
   updatePurchaseDateLimit();
   purchaseDateInput.value = purchaseDateInput.max;
@@ -483,8 +544,11 @@ function resetReceiptWorkspace() {
   if (photoDialog.open) photoDialog.close();
 }
 
-function showReceiptReview(scan) {
+function showReceiptReview(scan, suggestedItems = false) {
   receiptReviewNote.hidden = !scan;
+  receiptReviewNote.textContent = suggestedItems
+    ? 'Check the suggested items and add any missing entries before saving.'
+    : 'Check the suggested details before saving. Fields without a suggestion keep their saved values.';
   receiptReviewSource.hidden = !scan;
   receiptReviewSource.open = false;
   receiptReviewText.textContent = scan?.text ?? '';
@@ -492,6 +556,7 @@ function showReceiptReview(scan) {
 
 function editReceipt(receipt, scan) {
   if (receiptSave.disabled) return;
+  receiptEditLoad++;
   receiptId = receipt.id;
   const fields = receiptForm.elements;
   fields.merchant.value = scan?.fields.merchant ?? receipt.merchant;
@@ -501,10 +566,67 @@ function editReceipt(receipt, scan) {
   fields.amount.value = scan?.fields.amount ?? (receipt.totalCents / 100).toFixed(2);
   fields.categoryId.value = receipt.categoryId ?? '';
   receiptTitle.textContent = scan ? 'Review scanned receipt' : 'Edit receipt';
-  showReceiptReview(scan);
+  const items = receipt.items?.length ? receipt.items : (scan?.items ?? []);
+  showReceiptReview(scan, Boolean(scan?.items?.length && !receipt.items?.length));
   receiptSave.textContent = 'Save changes';
   receiptCancel.hidden = false;
+  receiptItemFields.replaceChildren();
+  for (const item of items) appendReceiptItem(item);
+  updateItemsSubtotal();
   fields.merchant.focus();
+}
+
+async function loadReceiptForEdit(id) {
+  if (receiptSave.disabled) return;
+  const version = workspaceVersion;
+  const load = ++receiptEditLoad;
+  try {
+    const { receipt } = await api('/receipts/' + id);
+    if (version === workspaceVersion && load === receiptEditLoad) editReceipt(receipt);
+  } catch (error) {
+    if (load === receiptEditLoad) handleWorkspaceError(error, version);
+  }
+}
+
+function receiptItemsDisclosure(receipt) {
+  const details = element('details', null, 'receipt-items-view');
+  const summary = element('summary', 'View items (' + receipt.itemCount + ')');
+  const content = element('div', null, 'receipt-items-content');
+  content.setAttribute('aria-live', 'polite');
+  details.append(summary, content);
+  let requested = false;
+  details.addEventListener('toggle', async () => {
+    if (!details.open || requested) return;
+    requested = true;
+    const version = workspaceVersion;
+    content.textContent = 'Loading items…';
+    try {
+      const { receipt: loaded } = await api('/receipts/' + receipt.id);
+      if (version !== workspaceVersion || !details.isConnected) return;
+      if (!loaded.items.length) {
+        content.textContent = 'No items in this receipt.';
+        return;
+      }
+      const list = element('ul', null, 'record-list');
+      let subtotal = 0;
+      for (const { name, quantity, unitPriceCents } of loaded.items) {
+        const total = quantity * unitPriceCents;
+        subtotal += total;
+        const item = element('li', null, 'row');
+        const description = element('div', null, 'receipt-item-name');
+        description.append(element('strong', name), element('div', quantity + ' × ' + money.format(unitPriceCents / 100), 'muted'));
+        item.append(description, element('span', money.format(total / 100), 'amount'));
+        list.append(item);
+      }
+      content.replaceChildren(list, element('p', 'Items subtotal: ' + money.format(subtotal / 100), 'amount'));
+    } catch (error) {
+      if (version !== workspaceVersion || !details.isConnected) return;
+      requested = false;
+      if (error.status === 401) handleWorkspaceError(error, version);
+      else content.textContent = error.message + ' Close and reopen to retry.';
+    }
+  });
+  return details;
 }
 
 async function refreshReceipts(version) {
@@ -544,7 +666,7 @@ async function refreshReceipts(version) {
     const actions = element('div', null, 'actions');
     const edit = element('button', 'Edit', 'secondary');
     edit.setAttribute('aria-label', 'Edit receipt from ' + receipt.merchant);
-    edit.addEventListener('click', () => editReceipt(receipt));
+    edit.addEventListener('click', () => void loadReceiptForEdit(receipt.id));
     const remove = element('button', 'Delete', 'secondary receipt-remove');
     remove.setAttribute('aria-label', 'Delete receipt from ' + receipt.merchant);
     remove.addEventListener('click', () => confirmReceiptDeletion(receipt, remove));
@@ -555,6 +677,7 @@ async function refreshReceipts(version) {
     photo.addEventListener('click', () => openPhotoDialog(receipt));
     actions.append(edit, photo, remove);
     row.append(identity, date, amount, actions);
+    if (receipt.itemCount) row.append(receiptItemsDisclosure(receipt));
     return row;
   }));
 }
@@ -577,6 +700,7 @@ document.querySelector('#receipt-clear-filters').addEventListener('click', () =>
 
 async function mutateReceipt(path, options, reset, message) {
   const version = workspaceVersion;
+  receiptEditLoad++;
   receiptSave.disabled = true;
   receiptCancel.disabled = true;
   showStatus();
@@ -629,6 +753,7 @@ receiptForm.addEventListener('submit', event => {
   if (receiptSave.disabled) return;
   const id = receiptId;
   const data = Object.fromEntries(new FormData(receiptForm));
+  data.items = readReceiptItems();
   void mutateReceipt(id ? '/receipts/' + id : '/receipts', { method: id ? 'PUT' : 'POST', data },
     true, id ? 'Receipt updated.' : 'Receipt added.');
 });
@@ -767,10 +892,10 @@ photoScanStart.addEventListener('click', async () => {
   photoScanStatus.hidden = false;
   photoScanStatus.textContent = 'Reading the photo…';
   try {
-    const { text, fields } = await api('/receipts/' + receipt.id + '/scan', { method: 'POST' });
+    const { text, fields, items = [] } = await api('/receipts/' + receipt.id + '/scan', { method: 'POST' });
     if (version !== workspaceVersion || photoReceipt !== receipt) return;
-    if (fields && Object.values(fields).some(Boolean)) {
-      photoScanDraft = { text, fields };
+    if (items.length || (fields && Object.values(fields).some(Boolean))) {
+      photoScanDraft = { text, fields, items };
       photoScanReview.hidden = false;
     }
     photoScanText.value = text;
@@ -984,15 +1109,10 @@ function resetBudgetForms() {
   showBudgetError();
 }
 
-function parseBudgetCents(value) {
-  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(value.trim());
-  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
-}
-
 function readBudgetPlan() {
   const allocations = [];
   for (const input of budgetPlanCategories.querySelectorAll('input')) {
-    const limitCents = parseBudgetCents(input.value);
+    const limitCents = parseCadCents(input.value);
     if (limitCents === null && input.value.trim()) return null;
     if (limitCents) allocations.push({ categoryId: Number(input.name), limitCents });
   }
@@ -1004,7 +1124,7 @@ function renderBudgetPlanTotal() {
   const total = allocations?.reduce((sum, item) => sum + item.limitCents, 0);
   budgetPlanTotal.textContent = total === undefined ? 'Check the amounts in your plan.'
     : 'Planned monthly total: ' + money.format(total / 100);
-  const income = parseBudgetCents(budgetPlanForm.elements.planIncome.value);
+  const income = parseCadCents(budgetPlanForm.elements.planIncome.value);
   budgetPlanIncomeBalance.textContent = '';
   if (income === null || !total) return;
   const difference = income - total;
@@ -1074,7 +1194,7 @@ budgetPlanForm.addEventListener('input', renderBudgetPlanTotal);
 budgetPlanForm.addEventListener('submit', event => {
   event.preventDefault();
   const income = budgetPlanForm.elements.planIncome.value.trim();
-  if (income && parseBudgetCents(income) === null) {
+  if (income && parseCadCents(income) === null) {
     showBudgetError('Enter a valid monthly income or leave it blank.');
     return;
   }
@@ -1094,8 +1214,8 @@ budgetSettings.addEventListener('toggle', () => {
 budgetCalculatorForm.addEventListener('submit', event => {
   event.preventDefault();
   if (budgetFields.disabled) return;
-  const income = parseBudgetCents(budgetCalculatorForm.elements.income.value);
-  const savings = parseBudgetCents(budgetCalculatorForm.elements.savings.value);
+  const income = parseCadCents(budgetCalculatorForm.elements.income.value);
+  const savings = parseCadCents(budgetCalculatorForm.elements.savings.value);
   if (income === null || savings === null || savings >= income) {
     showBudgetError('Enter a valid income and a smaller amount to keep. Enter 0 if you have no savings goal.');
     return;
@@ -1145,7 +1265,7 @@ async function saveBudget(method, data, editor = budgetSettings) {
 
 budgetForm.addEventListener('submit', event => {
   event.preventDefault();
-  const cents = parseBudgetCents(budgetLimit.value);
+  const cents = parseCadCents(budgetLimit.value);
   if (!cents) {
     showBudgetError('Enter a positive monthly limit with up to two decimal places.');
     return;

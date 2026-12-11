@@ -1,5 +1,6 @@
 import { HttpError, json } from '../http_helpers.mjs';
 import { suggestReceiptFields } from '../ocr/receipt_fields.mjs';
+import { suggestReceiptItems } from '../ocr/receipt_items.mjs';
 import { requireUser } from './auth_routes.mjs';
 
 export async function receiptScanRoute(db, req, res, receiptId, recognize) {
@@ -23,5 +24,13 @@ export async function receiptScanRoute(db, req, res, receiptId, recognize) {
   if (!current.image_bytes || !image.equals(Buffer.from(current.image_bytes))) {
     throw new HttpError(409, 'The photo changed while scanning. Scan the current photo again.');
   }
-  return json(res, 200, { ...result, fields: suggestReceiptFields(result.text) });
+  const text = result.text || result.supplementalText || '';
+  const fields = suggestReceiptFields(text);
+  if (fields.amount === null && result.supplementalText) {
+    fields.amount = suggestReceiptFields(result.supplementalText).amount;
+  }
+  const primaryItems = suggestReceiptItems(text);
+  const supplementalItems = suggestReceiptItems(result.itemLines ?? '');
+  const items = supplementalItems.length > primaryItems.length ? supplementalItems : primaryItems;
+  return json(res, 200, { text, confidence: result.confidence, fields, items });
 }

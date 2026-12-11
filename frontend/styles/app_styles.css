@@ -87,7 +87,7 @@
 :root[data-text-size="large"] { font-size: 18px; }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; }
 ::selection { background: var(--selection); color: var(--selection-text); }
 [hidden] { display: none !important; }
 a { color: var(--accent); }
@@ -100,7 +100,11 @@ nav { display: flex; gap: 1rem; flex-wrap: wrap; }
 nav a { font-size: .9rem; font-weight: 500; text-decoration: none; color: var(--muted); }
 nav a:hover { color: var(--accent); }
 nav a[aria-current="page"] { color: var(--accent); text-decoration: underline; text-underline-offset: .35em; }
-main { padding-block: 2.8rem; }
+main { flex: 1 0 auto; padding-block: 2.8rem; }
+.site-footer { background: var(--header); border-top: 1px solid var(--border); }
+.contact-footer { display: flex; align-items: baseline; justify-content: center; gap: .35rem .75rem; flex-wrap: wrap; padding-block: 1rem; text-align: center; }
+.contact-footer h2 { margin: 0; font-size: 1rem; }
+.contact-footer a { overflow-wrap: anywhere; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .85rem; font-weight: 600; }
 h1 { font-size: clamp(1.9rem, 5vw, 2.65rem); letter-spacing: -.045em; }
 h2 { font-size: 1.5rem; letter-spacing: -.02em; }
@@ -111,7 +115,7 @@ p { margin: 0 0 .85rem; }
 .auth-navigation { display: flex; align-items: center; gap: .85rem; font-size: .9rem; }
 .auth-toggle { border: 1px solid var(--control-border); padding: .5rem 1rem; font-weight: 500; text-decoration: none; background: var(--paper); }
 .auth-toggle:hover { background: var(--hover); border-color: var(--strong-border); }
-.auth-page main { min-height: calc(100svh - 4.4rem); display: grid; align-content: center; gap: 1rem; padding-block: 3rem; }
+.auth-page main { display: grid; align-content: center; gap: 1rem; padding-block: 3rem; }
 .auth-page { --auth-width: 43.2rem; }
 .auth-page #status { width: min(100%, var(--auth-width)); justify-self: center; margin: 0; }
 .auth-card {
@@ -207,6 +211,17 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 #receipt-review-note { margin: 0; }
 #receipt-review-source summary { cursor: pointer; }
 #receipt-review-text { max-height: 14rem; overflow: auto; margin: .5rem 0 0; padding: .6rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--input); border: 1px solid var(--border); }
+.receipt-items-editor { border-top: 1px solid var(--border); padding-top: .8rem; }
+.receipt-items-editor h4, #receipt-items-subtotal { margin: 0; }
+#receipt-item-fields:empty { display: none; }
+.receipt-item-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, .7fr) minmax(0, 1fr) auto; align-items: end; gap: .65rem; }
+.receipt-item-fields button { min-height: 2.75rem; }
+.receipt-items-view { grid-column: 1 / -1; margin-top: .25rem; font-size: .9rem; }
+.receipt-items-view summary { cursor: pointer; width: fit-content; color: var(--muted); }
+.receipt-items-view .receipt-items-content { margin-top: .5rem; padding: .65rem .85rem; border: 1px solid var(--border); }
+.receipt-items-view .receipt-items-content p { margin: .5rem 0 0; }
+.receipt-items-view .receipt-item-name { overflow-wrap: anywhere; }
+.receipt-items-view .amount { white-space: normal; }
 .confirm-dialog { position: fixed; inset: 0; width: min(27rem, 100% - 2rem); max-height: calc(100% - 2rem); margin: auto; color: inherit; }
 .confirm-dialog p { overflow-wrap: anywhere; }
 .confirm-actions { justify-content: end; margin-top: 1.1rem; }
@@ -285,6 +300,9 @@ button.danger:hover:not(:disabled) { background: var(--danger-hover); border-col
 @media (max-width: 700px) {
   .overview-head { align-items: start; flex-direction: column; }
   .month-popover { inset-inline-start: 0; inset-inline-end: auto; }
+  .receipt-item-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: .65rem; border: 1px solid var(--border); }
+  .receipt-item-fields label:first-child { grid-column: 1 / -1; }
+  .receipt-item-fields button { justify-self: start; }
 }
 @media (max-width: 560px) {
   main { padding-block: 1.7rem; }

@@ -87,13 +87,18 @@ test('scanning checks ownership, session, and the current photo without changing
 
   await upload();
   const { pending } = await startScan();
-  finishScan({ text: 'CAMPUS MARKET\n2026-12-07\nTOTAL 8.48', confidence: 95 });
+  finishScan({ text: 'CAMPUS MARKET\n2026-12-07\nCOFFEE 4.25\nBAGEL 3.50\nTOTAL 8.48', confidence: 95 });
   const draft = (await pending).data;
   assert.match(draft.text, /TOTAL 8\.48/);
   assert.deepEqual(draft.fields, { merchant: 'CAMPUS MARKET', purchaseDate: '2026-12-07', amount: '8.48' });
+  assert.deepEqual(draft.items, [
+    { name: 'COFFEE', quantity: 1, unitPriceCents: 425 },
+    { name: 'BAGEL', quantity: 1, unitPriceCents: 350 },
+  ]);
   const saved = (await request(receiptPath, { cookie: owner })).data.receipt;
   assert.equal(saved.merchant, original.merchant);
   assert.equal(saved.totalCents, 1000);
+  assert.deepEqual(saved.items, []);
 
   const { pending: changed } = await startScan(409);
   await request(receiptPath + '/image', { method: 'DELETE', cookie: owner });

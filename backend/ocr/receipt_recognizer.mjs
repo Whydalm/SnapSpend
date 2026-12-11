@@ -31,7 +31,10 @@ export function createRecognizer({ timeoutMs = 45_000 } = {}) {
           if (result.error || typeof result.text !== 'string') {
             finish(new HttpError(422, 'Could not read this image. Try a clear JPEG or PNG photo.'));
           } else {
-            finish(null, { text: result.text, confidence: result.confidence });
+            finish(null, {
+              text: result.text, confidence: result.confidence,
+              supplementalText: result.supplementalText, itemLines: result.itemLines,
+            });
           }
         });
         child.once('error', () => finish(new HttpError(503, 'The scanner could not start. Try again.')));

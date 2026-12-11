@@ -82,6 +82,15 @@ export function openStore(filename) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS receipts_user_date ON receipts(user_id, purchase_date);
 
+    CREATE TABLE IF NOT EXISTS receipt_items (
+      receipt_id INTEGER NOT NULL REFERENCES receipts(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL CHECK (position BETWEEN 0 AND 49),
+      name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
+      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 9999),
+      unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents BETWEEN 0 AND 999999999),
+      PRIMARY KEY (receipt_id, position)
+    ) STRICT;
+
     CREATE TABLE IF NOT EXISTS receipt_images (
       receipt_id INTEGER PRIMARY KEY REFERENCES receipts(id) ON DELETE CASCADE,
       mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg', 'image/png')),

@@ -50,12 +50,14 @@ After signing up, you can set your first category plan or skip to Overview and s
 
 After signing in, use **Settings** to view your name and email or change your email or password. Both changes require your current password. Changing your password signs out other sessions. You can also choose a theme, font, text size, and start page. Appearance preferences are stored in the browser and apply to the sign-in and sign-up screens.
 
+Use **Add item** when creating or editing a receipt to record an item's name, quantity, and unit price. Open **View items** in the receipt history to see the item subtotal. The receipt total remains a separate field so it can include taxes or discounts.
+
 Use **Add photo** in the receipt history to attach a JPEG or PNG up to 5 MiB. **View photo** opens the attachment and lets you remove it. After removal, the upload form is available again. SnapSpend stores attachments in SQLite and removes them when the receipt is deleted.
 
 Choose **View photo**, then **Read text** to recognize English text from an attached receipt. Tesseract.js and its English model are installed with the dependencies, so scanning runs locally without downloading models or sending photos to an OCR service.
 
-When the scanner finds a likely merchant, date, or total, **Review suggested details** opens the editable receipt form with those suggestions. Fields without a suggestion keep their saved values. Expand **Recognized text** to compare the suggestions with the extracted text. Changes apply only after **Save changes**.
+When the scanner finds a likely merchant, date, total, or item with a readable price, **Review suggested details** opens a draft for you to check. Item suggestions populate receipts with no saved items. Your existing values remain wherever the scan has no suggestion. Expand **Recognized text** to compare the suggestions with the extracted text. Changes apply only after **Save changes**.
 
-The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence, fields }`. The `fields` object contains `merchant`, `purchaseDate` (YYYY-MM-DD), and `amount` (decimal CAD string). Missing or ambiguous suggestions are `null`. The endpoint requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images return an error and can be replaced or retried.
+The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence, fields, items }`. The `fields` object contains `merchant`, `purchaseDate` (YYYY-MM-DD), and `amount` (decimal CAD string). Missing or ambiguous fields are `null`. Each suggested item includes `name`, `quantity`, and `unitPriceCents`. The endpoint requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images can be replaced or retried.
 
-The next milestone is adding receipt line items. Automatic categorization and CSV export are future work.
+Automatic categorization and CSV export are future work.

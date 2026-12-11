@@ -83,7 +83,10 @@ function totalAmount(lines) {
   for (const values of candidates.values()) {
     if (values.length) return uniqueValue(values);
   }
-  return null;
+  return uniqueValue(lines.map(line => {
+    const match = line.match(/^((?:CA)?\$?\s*\d[\d,]*\.\d{2})\s+TOTAL PURCHASES?$/i);
+    return match ? exactAmount(match[1]) : null;
+  }));
 }
 
 export function suggestReceiptFields(text) {

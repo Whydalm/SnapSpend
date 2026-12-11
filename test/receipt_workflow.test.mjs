@@ -34,10 +34,12 @@ test('receipts and attachments stay private and signing out revokes access', asy
     return result.cookie;
   }
 
+  const spacedPassword = ' '.repeat(10) + '№ S';
   for (const [password, passwordConfirmation, error] of [
     ['Too%LongPassword1', 'Too%LongPassword1', 'Password must contain 8 to 16 characters.'],
     ['lowercase%', 'lowercase%', 'Use 8 to 16 characters with an uppercase letter and a special character.'],
     ['NoSpecial', 'NoSpecial', 'Use 8 to 16 characters with an uppercase letter and a special character.'],
+    [spacedPassword, spacedPassword, 'Remove spaces from the password.'],
     ['Example%password', 'Example%passworD', 'Passwords must match.'],
     ['Example%password', undefined, 'Passwords must match.'],
   ]) {
@@ -59,6 +61,14 @@ test('receipts and attachments stay private and signing out revokes access', asy
   const payload = {
     merchant: 'Campus Cafe', purchaseDate: '2026-11-30', amount: '12.34', categoryId: food.id,
   };
+  const items = [
+    { name: 'Coffee', quantity: 2, unitPrice: '4.75' },
+    { name: 'Sample', quantity: 1, unitPrice: '0.00' },
+  ];
+  const savedItems = [
+    { name: 'Coffee', quantity: 2, unitPriceCents: 475 },
+    { name: 'Sample', quantity: 1, unitPriceCents: 0 },
+  ];
   const futurePurchase = { ...payload, purchaseDate: '9999-12-31' };
   const futureCreate = await request('/receipts', {
     method: 'POST', body: futurePurchase, cookie: owner, status: 400,
@@ -66,13 +76,22 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.equal(futureCreate.body.error, 'Purchase date cannot be in the future.');
 
   const { body: { receipt } } = await request('/receipts', {
-    method: 'POST', body: payload, cookie: owner, status: 201,
+    method: 'POST', body: { ...payload, items }, cookie: owner, status: 201,
   });
   const detail = '/receipts/' + receipt.id;
   const futureEdit = await request(detail, { method: 'PUT', body: futurePurchase, cookie: owner, status: 400 });
   assert.equal(futureEdit.body.error, 'Purchase date cannot be in the future.');
-  const savedDate = (await request(detail, { cookie: owner })).body.receipt.purchaseDate;
-  assert.equal(savedDate, payload.purchaseDate);
+  const savedReceipt = (await request(detail, { cookie: owner })).body.receipt;
+  assert.equal(savedReceipt.purchaseDate, payload.purchaseDate);
+  assert.equal(savedReceipt.totalCents, 1234);
+  assert.deepEqual(savedReceipt.items, savedItems);
+  await request(detail, {
+    method: 'PUT', body: { ...payload, merchant: 'Unexpected change', items: [{ ...items[0], quantity: 0 }] },
+    cookie: owner, status: 400,
+  });
+  const unchanged = (await request(detail, { cookie: owner })).body.receipt;
+  assert.equal(unchanged.merchant, payload.merchant);
+  assert.deepEqual(unchanged.items, savedItems);
   const imagePath = detail + '/image';
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2n9sAAAAASUVORK5CYII=',
@@ -120,6 +139,7 @@ test('receipts and attachments stay private and signing out revokes access', asy
   const { body: { receipts } } = await request('/receipts?search=CAFE&category=' + food.id, { cookie: owner });
   assert.deepEqual(receipts.map(entry => entry.id), [receipt.id]);
   assert.equal(receipts[0].hasImage, 1);
+  assert.equal(receipts[0].itemCount, 2);
 
   assert.deepEqual((await request('/receipts', { cookie: guest })).body.receipts, []);
   await request(detail, { cookie: guest, status: 404 });
@@ -129,6 +149,11 @@ test('receipts and attachments stay private and signing out revokes access', asy
   assert.deepEqual(guestSummary.monthsWithSpending, []);
 
   await request(detail, { method: 'PUT', body: { ...payload, amount: '22.06' }, cookie: owner });
+  assert.deepEqual((await request(detail, { cookie: owner })).body.receipt.items, savedItems);
+  await request(detail, { method: 'PUT', body: { ...payload, amount: '22.06', items: [items[1]] }, cookie: owner });
+  assert.deepEqual((await request(detail, { cookie: owner })).body.receipt.items, [savedItems[1]]);
+  await request(detail, { method: 'PUT', body: { ...payload, amount: '22.06', items: [] }, cookie: owner });
+  assert.deepEqual((await request(detail, { cookie: owner })).body.receipt.items, []);
   const updated = (await request(november, { cookie: owner })).body;
   assert.equal(updated.totalCents, 2206);
   assert.equal(updated.receiptCount, 1);
@@ -197,6 +222,10 @@ test('receipts and attachments stay private and signing out revokes access', asy
 
   const password = 'Updated%pass2';
   const passwordChange = { method: 'PUT', cookie: owner, body: { currentPassword, password, passwordConfirmation: password } };
+  const spacedChange = await request('/auth/password', {
+    ...passwordChange, body: { currentPassword, password: spacedPassword, passwordConfirmation: spacedPassword }, status: 400,
+  });
+  assert.equal(spacedChange.body.error, 'Remove spaces from the password.');
   await request('/auth/password', { ...passwordChange, body: { ...passwordChange.body, passwordConfirmation: currentPassword }, status: 400 });
   await request('/auth/password', passwordChange);
   await request('/auth/me', { cookie: secondSession.cookie, status: 401 });

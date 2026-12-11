@@ -40,8 +40,8 @@
         <input name="name" placeholder="Name" aria-label="Name" autocomplete="name" maxlength="80" required>
         <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" maxlength="254" required>
         <div class="auth-password">
-          <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}]).{8,16}" aria-describedby="password-requirements" required>
-          <p id="password-requirements" class="muted">Use 8–16 characters, including an uppercase letter and a special character like %.</p>
+          <input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}])[^\s]{8,16}" aria-describedby="password-requirements" required>
+          <p id="password-requirements" class="muted">Use 8–16 characters without spaces, including an uppercase letter and a special character like %.</p>
         </div>
         <input name="passwordConfirmation" type="password" placeholder="Confirm password" aria-label="Confirm password" autocomplete="new-password" minlength="8" maxlength="16" required>
         <button type="submit">Sign up</button>
@@ -86,9 +86,9 @@
             <form class="fields" data-account-change="password">
               <label>Current password <input name="currentPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
               <label>New password
-                <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}]).{8,16}" aria-describedby="settings-password-requirements" required>
+                <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="16" pattern="(?=.*\p{Lu})(?=.*[\p{P}\p{S}])[^\s]{8,16}" aria-describedby="settings-password-requirements" required>
               </label>
-              <p id="settings-password-requirements" class="muted">Use 8–16 characters, including an uppercase letter and a special character like %.</p>
+              <p id="settings-password-requirements" class="muted">Use 8–16 characters without spaces, including an uppercase letter and a special character like %.</p>
               <label>Confirm new password <input name="passwordConfirmation" type="password" autocomplete="new-password" minlength="8" maxlength="16" required></label>
               <div><button>Save password</button></div>
             </form>
@@ -229,6 +229,22 @@
               <summary>Recognized text</summary>
               <pre id="receipt-review-text"></pre>
             </details>
+            <section class="receipt-items-editor fields" aria-labelledby="receipt-items-title">
+              <div class="row">
+                <h4 id="receipt-items-title">Receipt items <span class="muted">(optional)</span></h4>
+                <button id="receipt-item-add" class="secondary" type="button">Add item</button>
+              </div>
+              <div id="receipt-item-fields" class="fields"></div>
+              <p id="receipt-items-subtotal" class="muted amount" hidden></p>
+              <template id="receipt-item-template">
+                <div class="receipt-item-fields">
+                  <label>Item name <input data-item-name maxlength="120" required></label>
+                  <label>Quantity <input data-item-quantity inputmode="numeric" pattern="[1-9][0-9]{0,3}" maxlength="4" required></label>
+                  <label>Unit price (CAD) <input data-item-price inputmode="decimal" pattern="[0-9]{1,7}(\.[0-9]{1,2})?" maxlength="10" placeholder="0.00" required></label>
+                  <button type="button" class="secondary">Remove item</button>
+                </div>
+              </template>
+            </section>
             <div class="actions">
               <button id="receipt-save">Save receipt</button>
               <button id="receipt-cancel" type="button" class="secondary" hidden>Cancel</button>
@@ -320,5 +336,11 @@
       </dialog>
     </div>
   </main>
+  <footer class="site-footer">
+    <div class="wrap contact-footer">
+      <h2>Contact us</h2>
+      <a href="mailto:snapsend.verify@gmail.com">snapsend.verify@gmail.com</a>
+    </div>
+  </footer>
 </body>
 </html>

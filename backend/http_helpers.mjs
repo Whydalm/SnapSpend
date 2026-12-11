@@ -31,12 +31,12 @@ export async function readBody(req, maxBytes) {
   return Buffer.concat(chunks, size);
 }
 
-export async function readJson(req) {
+export async function readJson(req, maxBytes = 16_384) {
   const contentType = req.headers['content-type']?.split(';')[0]?.trim();
   if (contentType !== 'application/json') {
     throw new HttpError(415, 'Expected a JSON request.');
   }
-  const bytes = await readBody(req, 16_384);
+  const bytes = await readBody(req, maxBytes);
   let body;
   try {
     body = JSON.parse(bytes.toString('utf8'));

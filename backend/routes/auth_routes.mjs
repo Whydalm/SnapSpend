@@ -62,6 +62,7 @@ function passwordValue(value, maxLength = 128) {
 
 function newPassword(data) {
   const password = passwordValue(data.password, 16);
+  if (/\s/u.test(password)) throw new HttpError(400, 'Remove spaces from the password.');
   if (!/\p{Lu}/u.test(password) || !/[\p{P}\p{S}]/u.test(password)) {
     throw new HttpError(400, 'Use 8 to 16 characters with an uppercase letter and a special character.');
   }
