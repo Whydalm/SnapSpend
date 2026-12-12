@@ -24,6 +24,7 @@ async function api(path, { method = 'GET', data, file } = {}) {
     options.body = JSON.stringify(data);
   }
   const response = await fetch('/api' + path, options);
+  if (response.ok && response.headers.get('Content-Type')?.startsWith('text/csv')) return response.blob();
   const value = await response.json();
   if (!response.ok) {
     const error = new Error(value.error || 'The request failed.');
@@ -427,6 +428,7 @@ const receiptTitle = document.querySelector('#receipt-form-title');
 const receiptSave = document.querySelector('#receipt-save');
 const receiptCancel = document.querySelector('#receipt-cancel');
 const receiptFilters = document.querySelector('#receipt-filters');
+const receiptExport = document.querySelector('#receipt-export');
 const receiptList = document.querySelector('#receipt-list');
 const receiptDeleteDialog = document.querySelector('#receipt-delete');
 const receiptDeleteDetails = document.querySelector('#receipt-delete-details');
@@ -453,6 +455,29 @@ function localDate() {
 
 function updatePurchaseDateLimit() {
   purchaseDateInput.max = localDate();
+}
+
+function updateFilterDates() {
+  const { from, to } = receiptFilters.elements;
+  const today = localDate();
+  from.max = to.value && to.value < today ? to.value : today;
+  to.min = from.value || '1000-01-01';
+  to.max = today;
+}
+
+async function downloadCsv(query, name) {
+  const version = workspaceVersion;
+  try {
+    const file = await api('/reports/export?' + query);
+    if (version !== workspaceVersion) return;
+    const link = element('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'snapspend-' + name + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  } catch (error) {
+    handleWorkspaceError(error, version);
+  }
 }
 
 function fillCategoryOptions(select, placeholder, categories) {
@@ -534,6 +559,8 @@ function resetReceiptWorkspace() {
   receiptSave.disabled = false;
   receiptCancel.disabled = false;
   receiptFilters.reset();
+  updateFilterDates();
+  receiptExport.disabled = true;
   receiptQuery = new URLSearchParams();
   fillCategoryOptions(receiptForm.elements.categoryId, 'Category (optional)', []);
   fillCategoryOptions(receiptFilters.elements.category, 'All categories', []);
@@ -632,6 +659,7 @@ function receiptItemsDisclosure(receipt) {
 async function refreshReceipts(version) {
   if (version !== workspaceVersion) return;
   const load = ++receiptLoad;
+  receiptExport.disabled = true;
   const query = receiptQuery;
   let result;
   try {
@@ -643,9 +671,9 @@ async function refreshReceipts(version) {
   if (version !== workspaceVersion || load !== receiptLoad) return;
 
   const { receipts } = result;
+  receiptExport.disabled = !receipts.length;
   if (!receipts.length) {
-    const filtered = query.get('search')?.trim() || query.get('category');
-    const message = filtered ? 'No receipts match these filters.' : 'No receipts yet.';
+    const message = query.size ? 'No receipts match these filters.' : 'No receipts yet.';
     receiptList.replaceChildren(element('li', message, 'empty'));
     return;
   }
@@ -680,22 +708,41 @@ async function refreshReceipts(version) {
     if (receipt.itemCount) row.append(receiptItemsDisclosure(receipt));
     return row;
   }));
+  return receipts.length;
 }
 
-function applyReceiptFilters() {
+async function applyReceiptFilters(exportCsv = false) {
   const version = workspaceVersion;
-  receiptQuery = new URLSearchParams(new FormData(receiptFilters));
+  const query = new URLSearchParams();
+  for (const [key, value] of new FormData(receiptFilters)) {
+    if (value.trim()) query.set(key, value.trim());
+  }
   showStatus();
-  refreshReceipts(version).catch(error => handleWorkspaceError(error, version));
+  if (exportCsv && query.toString() === receiptQuery.toString() && receiptList.querySelector('.receipt-row')) {
+    return downloadCsv(query, 'receipts');
+  }
+  receiptQuery = query;
+  try {
+    const count = await refreshReceipts(version);
+    if (exportCsv && count) await downloadCsv(query, 'receipts');
+  } catch (error) {
+    handleWorkspaceError(error, version);
+  }
 }
 
+receiptFilters.addEventListener('focusin', updateFilterDates);
+receiptFilters.addEventListener('input', () => {
+  updateFilterDates();
+  receiptExport.disabled = false;
+});
 receiptFilters.addEventListener('submit', event => {
   event.preventDefault();
-  applyReceiptFilters();
+  void applyReceiptFilters(event.submitter === receiptExport);
 });
 document.querySelector('#receipt-clear-filters').addEventListener('click', () => {
   receiptFilters.reset();
-  applyReceiptFilters();
+  updateFilterDates();
+  void applyReceiptFilters();
 });
 
 async function mutateReceipt(path, options, reset, message) {
@@ -948,6 +995,7 @@ photoScanReview.addEventListener('click', async () => {
 const overview = document.querySelector('#overview-screen');
 const reportMonthButton = document.querySelector('#report-month');
 const reportMonthLabel = document.querySelector('#report-month-label');
+const monthExport = document.querySelector('#month-export');
 const monthPicker = reportMonthButton.closest('.month-picker');
 const monthPopover = document.querySelector('#month-popover');
 const monthOptions = document.querySelector('#month-options');
@@ -1275,8 +1323,6 @@ budgetForm.addEventListener('submit', event => {
 budgetRemove.addEventListener('click', () => void saveBudget('DELETE'));
 
 function categoryChart(groups, totalCents) {
-  const chart = element('div', null, 'panel');
-  chart.append(element('h3', 'Spending by category'));
   const layout = element('div', null, 'category-chart');
   const canvas = element('canvas');
   canvas.width = canvas.height = 320;
@@ -1322,13 +1368,13 @@ function categoryChart(groups, totalCents) {
     }
     layout.append(legend);
   }
-  chart.append(layout);
-  return chart;
+  return layout;
 }
 
 async function refreshSummary(version) {
   if (version !== workspaceVersion) return;
   const load = ++summaryLoad;
+  monthExport.disabled = true;
   const query = new URLSearchParams({ month: reportMonth });
   let result;
   try {
@@ -1340,6 +1386,7 @@ async function refreshSummary(version) {
   if (version !== workspaceVersion || load !== summaryLoad) return;
 
   const { totalCents, receiptCount, groups } = result;
+  monthExport.disabled = !receiptCount;
   spendingMonths = new Set(result.monthsWithSpending);
   if (!monthPopover.hidden) renderMonthOptions();
   budgetCents = result.budgetCents ?? null;
@@ -1379,6 +1426,14 @@ function selectReportMonth(month) {
   showStatus();
   refreshSummary(version).catch(error => handleWorkspaceError(error, version));
 }
+
+monthExport.addEventListener('click', () => {
+  const [year, month] = reportMonth.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  const today = localDate();
+  const query = new URLSearchParams({ from: reportMonth + '-01', to: lastDay < today ? lastDay : today });
+  void downloadCsv(query, reportMonth);
+});
 
 reportMonthButton.addEventListener('click', () => {
   if (!monthPopover.hidden) {

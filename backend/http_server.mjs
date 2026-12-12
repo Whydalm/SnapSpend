@@ -9,7 +9,7 @@ import { budgetRoute } from './routes/budget_routes.mjs';
 import { categoriesRoute } from './routes/category_routes.mjs';
 import { receiptsRoute } from './routes/receipt_routes.mjs';
 import { receiptScanRoute } from './routes/receipt_scan_route.mjs';
-import { summaryRoute } from './routes/report_routes.mjs';
+import { exportRoute, summaryRoute } from './routes/report_routes.mjs';
 
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -54,6 +54,7 @@ export function createApp({
         return await receiptsRoute(db, req, res, url);
       }
       if (pathname === '/api/reports/summary') return summaryRoute(db, req, res, url);
+      if (pathname === '/api/reports/export') return exportRoute(db, req, res, url);
       if (pathname === '/api/budget') return await budgetRoute(db, req, res);
       if (pathname.startsWith('/api/')) throw new HttpError(404, 'API endpoint not found.');
 

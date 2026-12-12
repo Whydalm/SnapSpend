@@ -1,6 +1,48 @@
 import { HttpError, json } from '../http_helpers.mjs';
 import { requireUser } from './auth_routes.mjs';
 import { readBudgetAllocations } from './budget_routes.mjs';
+import { filteredReceipts } from './receipt_routes.mjs';
+
+function csvText(value) {
+  const prefix = /^[\s\p{Cc}\p{Cf}]*[=+@\-＝＋＠－]/u.test(value) ? "'" : '';
+  return '"' + prefix + value.replaceAll('"', '""') + '"';
+}
+
+function cad(cents) {
+  return (cents / 100).toFixed(2);
+}
+
+export function exportRoute(db, req, res, url) {
+  if (req.method !== 'GET') throw new HttpError(404, 'Report endpoint not found.');
+  const user = requireUser(db, req);
+  const { sql, values } = filteredReceipts(user.id, url.searchParams);
+  const rows = db.prepare(`
+    SELECT r.id, r.purchaseDate, r.merchant, r.categoryName, r.totalCents,
+           i.name, i.quantity, i.unit_price_cents AS unitPriceCents
+    FROM (${sql}) r
+    LEFT JOIN receipt_items i ON i.receipt_id = r.id
+    ORDER BY r.purchaseDate DESC, r.id DESC, i.position
+  `).iterate(...values);
+
+  let csv = '\uFEFFReceipt ID,Purchase date,Merchant,Category,Receipt total (CAD),Item,Quantity,Unit price (CAD),Line total (CAD)\r\n';
+  let lastReceiptId;
+  for (const row of rows) {
+    const hasItem = row.name !== null;
+    csv += [
+      row.id, row.purchaseDate, csvText(row.merchant), csvText(row.categoryName ?? 'Uncategorized'),
+      row.id === lastReceiptId ? '' : cad(row.totalCents),
+      hasItem ? csvText(row.name) : '', row.quantity ?? '',
+      hasItem ? cad(row.unitPriceCents) : '', hasItem ? cad(row.unitPriceCents * row.quantity) : '',
+    ].join(',') + '\r\n';
+    lastReceiptId = row.id;
+  }
+  res.writeHead(200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="snapspend-receipts.csv"',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  }).end(csv);
+}
 
 export function summaryRoute(db, req, res, url) {
   if (req.method !== 'GET') throw new HttpError(404, 'Report endpoint not found.');

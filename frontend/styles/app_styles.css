@@ -181,6 +181,19 @@ input[type="color"] { height: 2.55rem; padding: .2rem; }
 .receipt-history { container-type: inline-size; }
 #receipt-form h3, #category-form h3 { margin-bottom: 0; }
 #receipt-filters { margin-bottom: .8rem; }
+.receipt-filter-fields { display: grid; grid-template-columns: 1.4fr 1fr auto auto; gap: .8rem; }
+.receipt-filter-fields label { grid-template-columns: auto 1fr; align-items: center; }
+#receipt-export { margin-inline-start: auto; }
+:is(#receipt-export, #month-export):disabled { cursor: default; }
+@container (max-width: 52rem) {
+  .receipt-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 29rem) {
+  .receipt-filter-fields { grid-template-columns: minmax(0, 1fr); }
+  .receipt-filter-fields label { grid-template-columns: 3rem minmax(0, 1fr); }
+  #receipt-filters .actions button { flex-grow: 1; }
+  #receipt-export { margin-inline-start: 0; flex-basis: 100%; }
+}
 .receipt-row {
   display: grid;
   grid-template: "identity date amount actions" / minmax(0, 1fr) auto auto auto;
@@ -270,6 +283,8 @@ button.danger:hover:not(:disabled) { background: var(--danger-hover); border-col
 .month-swipe-hint { display: none; font-size: .85rem; }
 #overview-screen { touch-action: pan-y pinch-zoom; }
 .stat { margin: .3rem 0 0; font-weight: 750; font-size: 1.55rem; overflow-wrap: anywhere; }
+.report-heading { margin-bottom: .85rem; }
+.report-heading h3 { margin: 0; }
 .category-chart { display: grid; grid-template-columns: minmax(7.5rem, 10rem) minmax(0, 1fr); align-items: center; gap: 1.25rem; }
 .category-chart canvas { display: block; width: 100%; height: auto; }
 .chart-legend { display: grid; gap: .65rem; max-width: 32rem; list-style: none; padding: 0; margin: 0; }

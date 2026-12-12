@@ -151,7 +151,13 @@
         <p id="month-swipe-hint" class="muted month-swipe-hint">Swipe left or right to change the month.</p>
         <div id="summary" class="grid" aria-live="polite"></div>
         <div id="overview-details" class="overview-details" hidden>
-          <div id="spending-chart" aria-live="polite"></div>
+          <section class="panel" aria-labelledby="spending-title">
+            <div class="row report-heading">
+              <h3 id="spending-title">Spending by category</h3>
+              <button id="month-export" class="secondary" type="button" title="Export receipts for the selected month" disabled>Export CSV</button>
+            </div>
+            <div id="spending-chart" aria-live="polite"></div>
+          </section>
           <section id="budget-panel" class="panel stack" aria-labelledby="budget-title">
             <h3 id="budget-title">Monthly budget</h3>
             <div id="budget-status" aria-live="polite">
@@ -253,11 +259,16 @@
           <div class="panel receipt-history">
             <h3>Receipt history</h3>
             <form id="receipt-filters" class="fields" aria-label="Receipt filters">
-              <input name="search" type="search" placeholder="Search by merchant" aria-label="Search by merchant" maxlength="120">
-              <select name="category" aria-label="Category"><option value="">All categories</option></select>
+              <div class="receipt-filter-fields">
+                <input name="search" type="search" placeholder="Search by merchant" aria-label="Search by merchant" maxlength="120">
+                <select name="category" aria-label="Category"><option value="">All categories</option></select>
+                <label>From <input name="from" type="date" min="1000-01-01"></label>
+                <label>To <input name="to" type="date" min="1000-01-01"></label>
+              </div>
               <div class="actions">
                 <button class="secondary">Apply filters</button>
                 <button id="receipt-clear-filters" type="button" class="secondary">Clear filters</button>
+                <button id="receipt-export" type="submit" title="Export receipts matching these filters" disabled>Export CSV</button>
               </div>
             </form>
             <ul id="receipt-list" class="record-list" aria-label="Receipts"></ul>

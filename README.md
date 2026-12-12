@@ -32,7 +32,7 @@ Open [SnapSpend](http://127.0.0.1:3000). The app stores accounts, categories, an
 node --test
 ```
 
-The test starts an HTTP server on a free local port and uses an in-memory database. It verifies receipt edits, monthly totals, access across accounts, and session revocation.
+The tests use local HTTP servers and in-memory databases. They check receipt edits, monthly totals, CSV exports, access across accounts, and session revocation.
 
 ## Bot verification
 
@@ -60,4 +60,10 @@ When the scanner finds a likely merchant, date, total, or item with a readable p
 
 The scan API is `POST /api/receipts/:id/scan` and returns `{ text, confidence, fields, items }`. The `fields` object contains `merchant`, `purchaseDate` (YYYY-MM-DD), and `amount` (decimal CAD string). Missing or ambiguous fields are `null`. Each suggested item includes `name`, `quantity`, and `unitPriceCents`. The endpoint requires the receipt owner's active session and an attached image. One scan runs at a time per server, with a 45-second timeout. Empty images return empty text. Unreadable images can be replaced or retried.
 
-Automatic categorization and CSV export are future work.
+## Export receipts
+
+In **Overview**, select a month and choose **Export CSV** beside **Spending by category**. In **Receipts → Receipt history**, choose **Export CSV** to download all receipts or narrow the list by merchant, category, and purchase dates. Both dates are inclusive. You can leave either date blank. Export applies the filters you entered.
+
+The UTF-8 CSV includes one row per item. A receipt without items still has one row. Sum **Receipt total (CAD)** to get actual spending, including taxes and discounts. This column is filled only on the first row of each receipt. **Line total (CAD)** is the quantity times the unit price.
+
+`GET /api/reports/export` accepts the same optional `from` and `to` (YYYY-MM-DD), `search`, and `category` (ID) filters as `GET /api/receipts`. Both endpoints require an active session and return only the signed-in user's receipts.

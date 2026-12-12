@@ -43,9 +43,8 @@ function validateItems(items) {
   });
 }
 
-function receiptData(db, userId, input) {
-  const merchant = cleanText(input.merchant, 120, 'Merchant');
-  const date = typeof input.purchaseDate === 'string' ? input.purchaseDate : '';
+function purchaseDate(value) {
+  const date = typeof value === 'string' ? value : '';
   const parsedDate = new Date(date + 'T00:00:00Z');
   if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) ||
       parsedDate.toISOString().slice(0, 10) !== date) {
@@ -54,6 +53,30 @@ function receiptData(db, userId, input) {
   const now = new Date();
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   if (parsedDate.getTime() > today) throw new HttpError(400, 'Purchase date cannot be in the future.');
+  return date;
+}
+
+export function filteredReceipts(userId, searchParams) {
+  const search = (searchParams.get('search') ?? '').trim().slice(0, 120);
+  const category = searchParams.get('category');
+  const categoryId = positiveId(category);
+  if (category && !categoryId) throw new HttpError(400, 'Choose a valid category filter.');
+  const from = searchParams.get('from');
+  const to = searchParams.get('to');
+  if (from) purchaseDate(from);
+  if (to) purchaseDate(to);
+  if (from && to && from > to) throw new HttpError(400, 'The start date must be on or before the end date.');
+  return {
+    sql: `${receiptFields}
+      AND r.purchase_date BETWEEN ? AND ?
+      AND instr(lower(r.merchant), lower(?)) > 0 AND (? IS NULL OR r.category_id = ?)`,
+    values: [userId, from || '1000-01-01', to || '9999-12-31', search, categoryId, categoryId],
+  };
+}
+
+function receiptData(db, userId, input) {
+  const merchant = cleanText(input.merchant, 120, 'Merchant');
+  const date = purchaseDate(input.purchaseDate);
 
   const cents = amountInCents(input.amount);
   if (!cents) throw new HttpError(400, 'Enter a positive amount with up to two decimal places.');
@@ -77,15 +100,8 @@ export async function receiptsRoute(db, req, res, url) {
 
   if (imageId) return receiptImageRoute(db, req, res, user.id, imageId);
   if (req.method === 'GET' && pathname === root) {
-    const search = (searchParams.get('search') ?? '').trim().slice(0, 120);
-    const category = searchParams.get('category');
-    const categoryId = positiveId(category);
-    if (category && !categoryId) throw new HttpError(400, 'Choose a valid category filter.');
-    const receipts = db.prepare(`
-      ${receiptFields}
-        AND instr(lower(r.merchant), lower(?)) > 0 AND (? IS NULL OR r.category_id = ?)
-      ORDER BY r.purchase_date DESC, r.id DESC
-    `).all(user.id, search, categoryId, categoryId);
+    const { sql, values } = filteredReceipts(user.id, searchParams);
+    const receipts = db.prepare(sql + ' ORDER BY r.purchase_date DESC, r.id DESC').all(...values);
     return json(res, 200, { receipts });
   }
   if (req.method === 'GET' && id) {
