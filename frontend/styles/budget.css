@@ -1,0 +1,20 @@
+.budget-dialog { width: min(28rem, 100% - 2rem); color: inherit; padding: 1.5rem; }
+.budget-dialog fieldset { min-inline-size: 0; border: 0; margin: 0; padding: 0; gap: 1.25rem; }
+.budget-dialog .notice { margin: 0; }
+#budget-toggle { justify-self: start; }
+#budget-panel { align-content: start; gap: 1.4rem; min-width: 0; }
+#budget-title { min-height: 2.1rem; display: flex; align-items: center; }
+#budget-empty { color: var(--muted); max-width: 35ch; }
+#budget-panel h2, #budget-panel p { margin: 0; }
+#budget-spent { color: var(--muted); overflow-wrap: anywhere; }
+#budget-spent strong { color: var(--text); font-size: 1.6rem; font-weight: 650; letter-spacing: -.03em; }
+#budget-share { font-size: .93rem; }
+.budget-figures { align-items: baseline; }
+#budget-meter { display: block; width: 100%; height: .55rem; margin-block: .85rem; background: var(--control-border); border: none; appearance: none; accent-color: var(--budget-color); }
+#budget-meter::-webkit-progress-bar { background: var(--control-border); }
+#budget-meter::-webkit-progress-value { background: var(--budget-color); }
+#budget-meter::-moz-progress-bar { background: var(--budget-color); }
+#budget-progress { --budget-color: var(--budget-within); }
+#budget-progress[data-state="near"] { --budget-color: var(--budget-near); }
+#budget-progress[data-state="over"] { --budget-color: var(--budget-over); }
+#budget-balance { font-size: .92rem; color: var(--budget-color); overflow-wrap: anywhere; }

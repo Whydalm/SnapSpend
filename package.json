@@ -7,11 +7,27 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node server.mjs",
-    "test": "node --test"
+    "build": "esbuild frontend/scripts/main.js --bundle --minify --loader:.js=jsx --jsx=automatic --outfile=frontend/dist/main.js",
+    "start": "pnpm run build && node server.js",
+    "db:import": "node db/import_sqlite.js",
+    "test": "pnpm run build && node --test",
+    "package:cloud": "node deploy/package.js",
+    "check:browser": "pnpm run build && node --test checks/browser.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
     "@tesseract.js-data/eng": "1.0.0",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.6",
+    "pdfjs-dist": "6.5.438",
+    "pg": "8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "esbuild": "^0.28.2",
+    "playwright-core": "1.66.0"
   }
 }

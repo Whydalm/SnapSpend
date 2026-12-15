@@ -1,0 +1,70 @@
+@font-face {
+  font-family: Inter;
+  src: url("/assets/fonts/inter.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--background);
+  font-size: 16px;
+  line-height: 1.5;
+  --text: #ededed;
+  --background: #202020;
+  --header: #1b1b1b;
+  --paper: #272727;
+  --border: #3b3b3b;
+  --control-border: #737373;
+  --strong-border: #858585;
+  --hover-border: #888;
+  --accent: #f4f4f4;
+  --soft-text: #dedede;
+  --muted: #a5a5a5;
+  --placeholder: #909090;
+  --input: #202020;
+  --hover: #303030;
+  --focus: #a6a6a6;
+  --selection: #505050;
+  --selection-text: #fff;
+  --danger-text: #ffb8b2;
+  --danger-border: #7d4b49;
+  --danger-surface: #352424;
+  --danger-hover: #4a2c2c;
+  --danger-hover-border: #a86b68;
+  --budget-within: #b8deb2;
+  --budget-near: #e6c46c;
+  --budget-over: #f28c87;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --text: #202020;
+  --background: #f4f4f4;
+  --header: #fff;
+  --paper: #fff;
+  --border: #d1d1d1;
+  --control-border: #8a8a8a;
+  --strong-border: #737373;
+  --hover-border: #565656;
+  --accent: #202020;
+  --soft-text: #333;
+  --muted: #545454;
+  --placeholder: #656565;
+  --input: #fff;
+  --hover: #eaeaea;
+  --focus: #444;
+  --selection: #c7d8f4;
+  --selection-text: #161616;
+  --danger-text: #9d2222;
+  --danger-border: #b96868;
+  --danger-surface: #fff0ef;
+  --danger-hover: #ffdfdd;
+  --danger-hover-border: #a13939;
+  --budget-within: #2b6535;
+  --budget-near: #825700;
+  --budget-over: #a42e2e;
+}
+
+:root[data-text-size="large"] { font-size: 18px; }

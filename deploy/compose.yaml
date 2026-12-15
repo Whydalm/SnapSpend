@@ -1,0 +1,73 @@
+name: snapspend
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: snapspend
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?Set the database admin password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set the app database password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-app.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "snapspend"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [database]
+
+  app:
+    build: ..
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:?Set the public hostname}
+      DATABASE_URL: postgresql://snapspend:${APP_DB_PASSWORD:?Set the app database password}@postgres:5432/snapspend
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?Set the Turnstile site key}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?Set the Turnstile secret key}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get({host:'127.0.0.1',port:3000,path:'/healthz',headers:{host:new URL(process.env.PUBLIC_ORIGIN).host,'x-forwarded-proto':'https'}},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [database, web]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set the public hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [web]
+
+networks:
+  database:
+    internal: true
+  web:
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,13 @@
+:is(.category-dialog, .settings-dialog) { width: min(var(--dialog-width, 54rem), 100% - 2rem); max-height: calc(100% - 2rem); color: inherit; overflow: auto; overscroll-behavior: contain; }
+.settings-dialog { --dialog-width: 32rem; padding: 1.5rem; }
+.settings-dialog .dialog-heading { padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.settings-footer { border-top: 1px solid var(--border); margin-top: 1.25rem; padding-top: 1.25rem; display: flex; justify-content: flex-end; }
+.settings-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.settings-account { display: grid; gap: .8rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.settings-account :is(h3, p, dl, dd) { margin: 0; }
+.settings-profile { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; row-gap: .35rem; }
+.settings-profile dt { color: var(--muted); }
+.settings-profile dd { overflow-wrap: anywhere; }
+.settings-account summary { width: fit-content; cursor: pointer; font-weight: 500; font-size: .93rem; }
+.settings-account form { margin-top: .7rem; }
+#settings-password-requirements { font-size: .875rem; }

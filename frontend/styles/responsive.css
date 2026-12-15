@@ -1,0 +1,44 @@
+@media (pointer: coarse) {
+  button, .auth-toggle, summary { min-height: 44px; }
+  button.icon-button { width: 44px; height: 44px; }
+  .month-swipe-hint { display: block; }
+}
+@media (max-width: 930px) {
+  .overview-details { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .wrap { width: calc(100% - 2rem); }
+  .panel { padding: 1rem; }
+  #summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+  #summary .panel:first-child { grid-column: 1 / -1; }
+  #summary .panel { padding: .8rem; }
+  #summary .stat { font-size: 1.25rem; }
+  #summary .panel:first-child .stat { font-size: 1.65rem; }
+  #summary .muted { font-size: .82rem; }
+  .receipt-tools { width: 100%; }
+  .receipt-tools .text-button { padding-inline: 0; margin-right: auto; }
+  .overview-head { align-items: start; flex-direction: column; }
+  .month-popover { inset-inline-start: 0; inset-inline-end: auto; }
+  .receipt-item-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: .65rem; border: 1px solid var(--border); }
+  .receipt-item-fields label:first-child { grid-column: 1 / -1; }
+  .receipt-item-fields button { justify-self: start; }
+}
+@media (max-width: 560px) {
+  main { padding-block: 1.7rem; }
+  nav { gap: 1rem; }
+  .brand { font-size: 1rem; gap: .4rem; }
+  .brand img { width: 2.375rem; }
+  .bar { column-gap: .8rem; min-height: 4rem; }
+  nav a { font-size: .85rem; }
+  .receipt-tools .text-button { order: 1; flex-basis: 100%; justify-content: start; }
+  .receipt-tools :is(#scan-new, #receipt-add) { flex: 1; padding-inline: .45rem; }
+  .auth-navigation .muted { display: none; }
+  .auth-card, .auth-card:has(#register-form:not([hidden])) { min-block-size: auto; padding: 1.5rem; }
+  .auth-page main { padding-block: 1.5rem; }
+}
+@media (max-width: 410px) {
+  body:not(.auth-page) .brand span { display: none; }
+  .receipt-tools :is(#scan-new, #receipt-add) { flex-basis: 8rem; }
+  .bar { column-gap: .45rem; }
+  nav { gap: .65rem; }
+}

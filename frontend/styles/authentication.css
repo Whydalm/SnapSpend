@@ -1,0 +1,28 @@
+.auth-navigation { display: flex; align-items: center; gap: .85rem; font-size: .9rem; }
+.auth-toggle { border: 1px solid var(--control-border); padding: .5rem 1rem; font-weight: 500; text-decoration: none; background: var(--paper); }
+.auth-toggle:hover { background: var(--hover); border-color: var(--strong-border); }
+.auth-page main { display: grid; align-content: center; gap: 1rem; padding-block: 3rem; }
+.auth-page { --auth-width: 43.2rem; }
+.auth-page #status { width: min(100%, var(--auth-width)); justify-self: center; margin: 0; }
+.auth-card {
+  display: grid;
+  align-content: center;
+  width: min(100%, var(--auth-width));
+  min-block-size: min(29.25rem, 100svh - 10.4rem);
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  border-color: var(--border);
+}
+.auth-card:has(#register-form:not([hidden])) { min-block-size: min(41.4rem, 100svh - 10.4rem); }
+.auth-heading { text-align: center; margin-bottom: 1.75rem; }
+.auth-heading h1 { font-size: 2rem; margin-bottom: .6rem; }
+.auth-heading p { margin: 0; }
+.auth-card .fields { gap: 1.1rem; }
+.auth-card button { justify-self: center; min-width: 9rem; min-height: 3rem; }
+.auth-password { display: grid; gap: .45rem; }
+.auth-verification { justify-items: center; }
+.auth-verification p { margin: 0; font-size: .875rem; text-align: center; }
+#turnstile-widget { display: grid; justify-items: center; width: 100%; }
+#password-requirements { margin: 0; font-size: .875rem; }
+
+.auth-card .fields input { min-height: 3.25rem; }
